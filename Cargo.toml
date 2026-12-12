@@ -1,6 +1,7 @@
 [package]
 name = "rmengine"
 version = "0.2.15"
+license = "GPL-3.0-or-later"
 edition = "2021"
 description = "RMengine – ein datengetriebener MUD-Treiber: Welten werden in TOML-Dateien gebaut, nicht programmiert."
 repository = "https://github.com/areadox/RMengine"

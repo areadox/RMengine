@@ -153,3 +153,9 @@ Der Welteditor (`editor/src/`):
 | `bereiche.rs` | Oberfläche des Bereichs Befehle                                   |
 | `fernwartung.rs` | Verbindung zum Server, Arbeitskopie holen und hochladen       |
 | `fenster.rs` | Fenster „Server“ und „Updates“                                      |
+
+## Lizenz
+
+Copyright (C) 2026 areadox
+
+RMengine ist freie Software: Sie dürfen es unter den Bedingungen der **GNU General Public License, Version 3** oder (nach Ihrer Wahl) jeder späteren Version weitergeben und verändern – auch gewerblich. Wer eine veränderte Version weitergibt, muss deren Quellcode ebenfalls unter der GPL offenlegen. RMengine wird ohne jede Gewährleistung bereitgestellt. Den vollständigen Text finden Sie in [LICENSE](LICENSE).
