@@ -6,7 +6,7 @@ A data-driven MUD driver (engine) in Rust. Rooms, items, monsters,
 skills and spells are managed centrally in simple TOML files,
 and you draw the landscape as a text picture. No programming is needed.
 
-**How to build a world is described in [ANLEITUNG.md](ANLEITUNG.md) (the manual, in German).**
+**How to build a world is described in [ANLEITUNG.en.md](ANLEITUNG.en.md).**
 
 > The game texts, commands and the world editor are currently in German. This page gives the German commands with their English meaning in brackets.
 
@@ -46,7 +46,7 @@ cargo run --release -p rmeditor  # graphical world editor (opens ./daten)
 
 The world editor lives in `editor/` as a separate program in the same Cargo workspace.
 A plain `cargo build` still builds only the server.
-How to use the editor is described in [ANLEITUNG.md](ANLEITUNG.md#der-grafische-welteditor) (in German).
+How to use the editor is described in [ANLEITUNG.en.md](ANLEITUNG.en.md#the-graphical-world-editor).
 
 ## Publishing a new version
 

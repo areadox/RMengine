@@ -136,12 +136,14 @@ pub fn programme_aktualisieren(r: &Release, programme: &[&str], melden: &mut dyn
         fertig.push(programm.to_string());
     }
     // Anleitung mitaktualisieren (die Weltdaten bleiben unberührt)
-    if let (Some((_, u)), Some(ordner)) = (
-        r.dateien.iter().find(|(n, _)| n == "ANLEITUNG.md"),
-        std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_path_buf)),
-    ) {
-        if let Ok(text) = herunterladen(u) {
-            let _ = fs::write(ordner.join("ANLEITUNG.md"), text);
+    if let Some(ordner) = std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_path_buf)) {
+        for datei in ["ANLEITUNG.md", "ANLEITUNG.en.md"] {
+            let Some((_, u)) = r.dateien.iter().find(|(n, _)| n == datei) else {
+                continue;
+            };
+            if let Ok(text) = herunterladen(u) {
+                let _ = fs::write(ordner.join(datei), text);
+            }
         }
     }
     Ok(fertig)

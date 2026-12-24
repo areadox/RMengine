@@ -1,5 +1,7 @@
 # Anleitung für Weltenbauer
 
+🇩🇪 Deutsch · [🇬🇧 English](ANLEITUNG.en.md)
+
 Mit RMengine baust du eine Welt, **ohne zu programmieren**. Die ganze
 Welt steht in Textdateien im Ordner `daten/`. Du änderst eine Datei, tippst im
 Spiel `neuladen`, und die Änderung ist da. Ein Neustart ist dafür nicht nötig.
@@ -1473,18 +1475,6 @@ Schlags einsetzt:
 Spieler lernen Zauber und Techniken bei Lehrmeistern (Kapitel 18), durch
 Belohnungen für Quests (Kapitel 20), über ihre Rasse oder Gilde (Kapitel 19)
 oder von Anfang an (`zauber` in `[start]`).
-
-------------|--------------------------------|-------------------|
-| `heilen`   | gibt Lebenspunkte              | `wert`            |
-| `mana`     | gibt Mana                      | `wert`            |
-| `teleport` | bringt das Ziel in einen Raum  | `raum = "id"`     |
-| `schaden`  | wirkt erst mit dem Kampfsystem | `wert`            |
-
-Ein Zauber darf mehrere Wirkungen haben. In Texten setzt der Treiber für
-`{name}` den Zaubernden ein, für `{ziel}` das Ziel und für `{zauber}` den Namen
-des Zaubers.
-
-Mit dem Zaubern übt man die zugehörige Fertigkeit und kann dabei aufsteigen.
 
 ---
 

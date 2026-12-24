@@ -48,6 +48,7 @@ Name: "desktopicon"; Description: "Verknüpfung auf dem Desktop anlegen"; GroupD
 Source: "{#Root}\dist\windows\rmengine.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Root}\dist\windows\rmeditor.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Root}\ANLEITUNG.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#Root}\ANLEITUNG.en.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Root}\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Root}\README.en.md"; DestDir: "{app}"; Flags: ignoreversion
 ; Die Beispielwelt nur bei der ersten Installation kopieren. Gibt es schon eine Welt
@@ -61,6 +62,7 @@ Name: "{group}\Weltdaten bearbeiten (Ordner öffnen)"; Filename: "{app}\daten"
 Name: "{group}\Weltdaten prüfen"; Filename: "{cmd}"; Parameters: "/k chcp 65001 >nul & ""{app}\rmengine.exe"" --pruefen"; WorkingDir: "{app}"
 Name: "{group}\Nach Updates suchen"; Filename: "{cmd}"; Parameters: "/k chcp 65001 >nul & ""{app}\rmengine.exe"" --update"; WorkingDir: "{app}"
 Name: "{group}\Anleitung"; Filename: "{win}\notepad.exe"; Parameters: """{app}\ANLEITUNG.md"""
+Name: "{group}\Guide (English)"; Filename: "{win}\notepad.exe"; Parameters: """{app}\ANLEITUNG.en.md"""
 Name: "{group}\RMengine deinstallieren"; Filename: "{uninstallexe}"
 Name: "{userdesktop}\RMengine"; Filename: "{app}\rmengine.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 Name: "{userdesktop}\RMengine Welteditor"; Filename: "{app}\rmeditor.exe"; Parameters: """{app}\daten"""; WorkingDir: "{app}"; Tasks: desktopicon

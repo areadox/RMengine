@@ -6,7 +6,7 @@ ZIEL="${RMENGINE_ZIEL:-$HOME/.local/share/rmengine}"
 BIN="${RMENGINE_BIN:-$HOME/.local/bin}"
 
 rm -f "$BIN/rmengine" "$BIN/rmeditor" "$HOME/.local/share/applications/rmengine.desktop" "$HOME/.local/share/applications/rmeditor.desktop"
-rm -f "$ZIEL/rmengine" "$ZIEL/rmengine.alt" "$ZIEL/rmengine.neu" "$ZIEL/ANLEITUNG.md" "$ZIEL/README.md" "$ZIEL/README.en.md"
+rm -f "$ZIEL/rmengine" "$ZIEL/rmengine.alt" "$ZIEL/rmengine.neu" "$ZIEL/ANLEITUNG.md" "$ZIEL/ANLEITUNG.en.md" "$ZIEL/README.md" "$ZIEL/README.en.md"
 rm -f "$ZIEL/rmeditor" "$ZIEL/rmeditor.alt" "$ZIEL/rmeditor.neu"
 if [ "${1:-}" = "--alles" ]; then
   rm -rf "$ZIEL"
