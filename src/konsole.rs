@@ -1,6 +1,7 @@
 //! Die Server-Konsole: Befehle direkt im Fenster der Engine eintippen
 //! (neuladen, wer, verkuende, speichern, ende ...).
 
+use sprache_makro::{t, tf};
 use crate::netz::{sperren, GeteilteWelt};
 use crate::spieler::{self, Rolle};
 use tokio::io::{AsyncBufReadExt, BufReader};
@@ -17,6 +18,18 @@ const HILFE: &str = "Befehle der Server-Konsole:
                          einschalten, neuer Zugangsschlüssel, abschalten
   version                Version anzeigen
   ende                   Alle speichern und den Server beenden";
+
+const HILFE_ENGLISCH: &str = "Commands of the server console:
+  reload                 Read the world data again (players stay in the game)
+  check                  Check the world data without applying it
+  who                    Who is in the game right now?
+  announce <text>        Message to all players
+  role <name> <role>     Assign a role: player, builder or admin
+  save                   Save all players now
+  remote [on|new|off]    Remote maintenance for the world editor: show the state,
+                         switch it on, new access key, switch it off
+  version                Show the version
+  quit                   Save everyone and stop the server";
 
 /// Windows: Umlaute richtig anzeigen und dem Fenster einen Titel geben.
 pub fn fenster_vorbereiten(titel: &str) {
@@ -42,7 +55,7 @@ pub fn fenster_vorbereiten(titel: &str) {
 
 /// Liest Befehle aus dem Konsolenfenster. Ohne Konsole (z.B. als Dienst) endet das still.
 pub async fn starten(welt: GeteilteWelt) {
-    println!("Server-Konsole: Tippe hier 'hilfe' für Befehle (z.B. neuladen, wer, ende).");
+    println!("{}", t!("Server-Konsole: Tippe hier 'hilfe' für Befehle (z.B. neuladen, wer, ende)."));
     let mut zeilen = BufReader::new(tokio::io::stdin()).lines();
     while let Ok(Some(zeile)) = zeilen.next_line().await {
         let zeile = zeile.trim().to_string();
@@ -53,17 +66,17 @@ pub async fn starten(welt: GeteilteWelt) {
         let rest = rest.trim();
         let mut w = sperren(&welt);
         match crate::text::normalisieren(befehl).as_str() {
-            "hilfe" | "help" | "?" => println!("{HILFE}"),
+            "hilfe" | "help" | "?" => println!("{}", if crate::sprache::en() { HILFE_ENGLISCH } else { HILFE }),
             "neuladen" | "reload" => match w.neuladen() {
                 Ok(warnungen) => {
                     for t in &warnungen {
-                        println!("  ! Warnung: {t}");
+                        println!("{}", tf!("  ! Warnung: {t}"));
                     }
-                    println!("Weltdaten neu geladen.");
-                    w.sende_alle("{grau}Die Welt wurde neu geladen.{/}", &[]);
+                    println!("{}", t!("Weltdaten neu geladen."));
+                    w.sende_alle(t!("{grau}Die Welt wurde neu geladen.{/}"), &[]);
                 }
                 Err(fehler) => {
-                    println!("Neuladen abgebrochen – die alte Welt läuft weiter. {} Fehler:", fehler.len());
+                    println!("{}", tf!("Neuladen abgebrochen – die alte Welt läuft weiter. {} Fehler:", fehler.len()));
                     for f in fehler {
                         println!("  ✗ {f}");
                     }
@@ -72,12 +85,12 @@ pub async fn starten(welt: GeteilteWelt) {
             "pruefen" | "check" => match crate::daten::laden(&w.daten_ordner) {
                 Ok(d) => {
                     for t in &d.warnungen {
-                        println!("  ! Warnung: {t}");
+                        println!("{}", tf!("  ! Warnung: {t}"));
                     }
-                    println!("Alles in Ordnung.");
+                    println!("{}", t!("Alles in Ordnung."));
                 }
                 Err(fehler) => {
-                    println!("{} Fehler:", fehler.len());
+                    println!("{}", tf!("{} Fehler:", fehler.len()));
                     for f in fehler {
                         println!("  ✗ {f}");
                     }
@@ -85,39 +98,39 @@ pub async fn starten(welt: GeteilteWelt) {
             },
             "wer" | "who" | "spieler" => {
                 if w.spieler.is_empty() {
-                    println!("Niemand ist im Spiel.");
+                    println!("{}", t!("Niemand ist im Spiel."));
                 }
                 for s in w.spieler.values() {
                     let client = crate::telnet::sperren(&s.proto).client_name();
-                    println!("  {:<20} {:<10} Raum: {:<20} ({client})", s.sp.name, s.rolle.name(), s.sp.raum);
+                    println!("{}", tf!("  {:<20} {:<10} Raum: {:<20} ({client})", s.sp.name, s.rolle.name(), s.sp.raum));
                 }
             }
-            "verkuende" | "sag" | "sage" => {
+            "verkuende" | "sag" | "sage" | "announce" | "say" => {
                 if rest.is_empty() {
-                    println!("Was willst du verkünden?");
+                    println!("{}", t!("Was willst du verkünden?"));
                 } else {
-                    w.sende_alle(&format!("\n{{hellgelb}}*** Verkündung: {rest} ***{{/}}\n"), &[]);
-                    println!("Verkündet.");
+                    w.sende_alle(&tf!("\n{{hellgelb}}*** Verkündung: {rest} ***{{/}}\n"), &[]);
+                    println!("{}", t!("Verkündet."));
                 }
             }
-            "rolle" => rolle(&mut w, rest),
-            "fernwartung" => {
+            "rolle" | "role" => rolle(&mut w, rest),
+            "fernwartung" | "remote" => {
                 let ordner = w.daten_ordner.clone();
                 drop(w);
                 crate::fernwartung::konsole(&welt, &ordner, rest);
             }
-            "speichern" | "speichernalle" => {
+            "speichern" | "speichernalle" | "save" | "saveall" => {
                 w.alle_speichern();
-                println!("{} Spieler gespeichert.", w.spieler.len());
+                println!("{}", tf!("{} Spieler gespeichert.", w.spieler.len()));
             }
             "version" => println!("RMengine {}", crate::update::VERSION),
             "ende" | "quit" | "exit" | "stopp" | "stop" => {
-                println!("Server wird beendet, alle Spieler werden gespeichert ...");
-                w.sende_alle("{rot}Der Server wird heruntergefahren. Bis bald!{/}", &[]);
+                println!("{}", t!("Server wird beendet, alle Spieler werden gespeichert ..."));
+                w.sende_alle(t!("{rot}Der Server wird heruntergefahren. Bis bald!{/}"), &[]);
                 w.alle_speichern();
                 std::process::exit(0);
             }
-            _ => println!("Unbekannter Befehl '{befehl}'. Tippe 'hilfe'."),
+            _ => println!("{}", tf!("Unbekannter Befehl '{befehl}'. Tippe 'hilfe'.")),
         }
     }
 }
@@ -125,11 +138,11 @@ pub async fn starten(welt: GeteilteWelt) {
 fn rolle(w: &mut crate::welt::Welt, rest: &str) {
     let mut teile = rest.split_whitespace();
     let (Some(name), Some(r)) = (teile.next(), teile.next()) else {
-        println!("Benutzung: rolle <name> <spieler|baumeister|admin>");
+        println!("{}", t!("Benutzung: rolle <name> <spieler|baumeister|admin>"));
         return;
     };
     let Some(neu) = Rolle::aus_text(r) else {
-        println!("Rolle '{r}' gibt es nicht. Erlaubt: spieler, baumeister, admin");
+        println!("{}", tf!("Rolle '{r}' gibt es nicht. Erlaubt: spieler, baumeister, admin"));
         return;
     };
     // Im Spiel?
@@ -140,9 +153,9 @@ fn rolle(w: &mut crate::welt::Welt, rest: &str) {
         let tatsaechlich = w.rolle_von(&sp);
         let s = w.spieler.get_mut(&sid).expect("gefunden");
         s.rolle = tatsaechlich;
-        s.sende(&format!("{{hellgelb}}Du hast jetzt die Rolle {}.{{/}}", tatsaechlich.name()));
+        s.sende(&tf!("{{hellgelb}}Du hast jetzt die Rolle {}.{{/}}", tatsaechlich.name()));
         w.speichern(&sp);
-        println!("{} hat jetzt die Rolle {}.", sp.name, tatsaechlich.name());
+        println!("{}", tf!("{} hat jetzt die Rolle {}.", sp.name, tatsaechlich.name()));
         return;
     }
     // Sonst in der gespeicherten Datei ändern
@@ -151,8 +164,8 @@ fn rolle(w: &mut crate::welt::Welt, rest: &str) {
         Ok(mut sp) => {
             sp.rolle = neu;
             w.speichern(&sp);
-            println!("{} hat jetzt die Rolle {} (gilt beim nächsten Einloggen).", sp.name, neu.name());
+            println!("{}", tf!("{} hat jetzt die Rolle {} (gilt beim nächsten Einloggen).", sp.name, neu.name()));
         }
-        Err(_) => println!("Eine Figur '{name}' gibt es nicht."),
+        Err(_) => println!("{}", tf!("Eine Figur '{name}' gibt es nicht.")),
     }
 }

@@ -1,0 +1,271 @@
+# =====================================================================
+#  welt.toml – the basic settings of your world
+# =====================================================================
+#  Everything after a # is a comment and is ignored. The names of the
+#  settings are German; the comments say what they mean.
+
+[welt]
+name       = "My World"
+sprache    = "en"                 # Built-in texts and commands: "en" or "de"
+port       = 4000                 # Players connect to this port
+startraum  = "start"              # New players start here
+willkommen = """
+Welcome! This world is brand new – something is taking shape here."""
+
+# Roles: player < builder (baumeister, builds the world) < admin (manages everything).
+# Whoever is listed here has AT LEAST this role. An admin assigns further
+# roles in the game with:  role <name> player|builder|admin
+# IMPORTANT: Enter the name of your own character here and create that character at once!
+admins     = ["Admin"]
+baumeister = []
+
+karte_beim_umsehen  = true        # Show the small map with every "look"
+karten_radius       = 1           # Rooms in each direction (1 = 3x3 rooms; "map" shows more)
+karte_daneben       = true        # Room description to the right of the map (false = below it)
+karten_fertigkeit        = ""              # This skill makes the map larger ("" = off)
+karten_fertigkeit_stufen = 10              # ... by one tile every 10 levels
+karten_fertigkeit_max    = 3               # ... by 3 tiles at most
+waehrung   = "Gold"           # Name of the money if there are no [geld] units below
+max_berufe = 2                # How many professions you may have at the same time
+techniken_nur_gilden = true   # Combat techniques (special) are for guilds only
+tragkraft_basis       = 40    # Everyone can carry this much weight ...
+tragkraft_pro_staerke = 3     # ... plus this much per point of strength (both 0 = unlimited)
+stadtkarte_stil     = "kasten"    # "kasten" = ( ) and [ ] in a frame, "linien" = one character per room
+karten_hintergrund  = "*"         # Filler for empty places
+nur_besuchte_raeume_auf_karte = false   # true = "fog of war"
+ausgaenge_beidseitig = true       # Create the way back automatically
+
+takt_sekunden          = 3        # Every 3 seconds the world "lives" (monsters move ...)
+zuruecksetzen_minuten  = 10       # Then items/monsters are restocked
+speichern_minuten      = 5        # Automatic saving
+regeneration_lp        = 1        # Recovery per tick
+regeneration_mp        = 1
+
+# ---------------------------------------------------------------------
+# What new players start with
+# ---------------------------------------------------------------------
+[start]
+lebenspunkte = 100
+mana         = 50
+gegenstaende = []            # e.g. ["bread", "torch"]
+zauber       = []            # e.g. ["minor_healing"]
+geld         = 200            # Starting money (in the smallest unit: 200 copper = 2 gold)
+
+[start.fertigkeiten]       # skill = level, e.g. swordplay = 1
+
+[start.werte]              # Basic stats, freely chosen
+staerke      = 10
+geschick     = 10
+ausdauer     = 10
+intelligenz  = 10
+weisheit     = 10
+
+# ---------------------------------------------------------------------
+# Combat: real time, no rounds. Every attack has a recovery time.
+# All times in seconds (decimals allowed, e.g. 2.5).
+# ---------------------------------------------------------------------
+[kampf]
+auto_angriff        = true    # after "kill rat" the fight carries on by itself
+waffenlos_schaden   = 2       # Damage without a weapon
+waffenlos_erholung  = 2.5     # Seconds between two punches
+zauber_erholung     = 2.0     # Seconds after a combat spell
+ausdauer            = 100     # Stamina at the start (every attack costs some)
+ausdauer_pro_angriff = 5
+ausdauer_erholung   = 3       # per tick
+
+# Levels: the next level needs  ep_basis * level ^ ep_faktor
+# experience points (level 1: 100, level 2: 283, level 3: 520, ...)
+ep_basis            = 100
+ep_faktor           = 1.5
+lp_pro_stufe        = 10      # this many more health points per level
+mp_pro_stufe        = 5
+ausdauer_pro_stufe  = 5
+punkte_pro_stufe    = 2       # to spend with "raise strength" etc.
+
+# Death: you remain lying there and others can revive you.
+# After the waiting time (or with "release") you wake up in the revival room.
+wiederbelebung_raum       = "start"
+tod_wartezeit             = 300   # seconds (= 5 minutes)
+wiederbelebung_lp_prozent = 50    # health you have afterwards (per cent)
+tod_ep_verlust_prozent    = 0     # loss of experience (0 = none)
+tod_gegenstaende          = "behalten"   # "behalten" = keep items, "fallen_lassen" = drop them
+
+monster_erholung_prozent  = 5     # Monsters heal outside combat
+
+# ---------------------------------------------------------------------
+# Display names: this is where the IDs of stats, equipment slots and
+# properties get the names that players see.
+# ---------------------------------------------------------------------
+[namen]
+staerke     = "Strength"
+geschick    = "Dexterity"
+ausdauer    = "Stamina"
+intelligenz = "Intelligence"
+weisheit    = "Wisdom"
+waffe       = "Weapon"
+schild      = "Shield"
+kopf        = "Head"
+koerper     = "Body"
+haende      = "Hands"
+beine       = "Legs"
+fuesse      = "Feet"
+hals        = "Neck"
+umhang      = "Cloak"
+licht       = "Light"
+schaden     = "Damage"
+ruestung    = "Armour"
+
+# ---------------------------------------------------------------------
+# Terrain types: what rooms look like on the map
+# klammern: boxes on the town map, e.g. "()" outdoors, "[]" buildings
+# nutzt:    general descriptions from daten/beschreibungen (for all rooms of this kind)
+# geruch / geraeusch / gefuehl: what you notice with smell / listen / touch
+# symbol:   only for the style "linien" (the box shows the symbol of the room)
+# Colours: rot gruen gelb blau magenta cyan weiss grau schwarz (red green
+#         yellow blue ... white grey black), light variants:
+#         hellrot hellgruen hellgelb hellblau hellmagenta hellcyan hellweiss
+# ---------------------------------------------------------------------
+[gelaende.platz]
+name   = "Square"
+symbol = "+"
+farbe  = "hellgelb"
+klammern = "()"
+geruch   = "It smells of smoke from the chimneys."
+geraeusch = "Voices, footsteps and the clucking of hens."
+
+[gelaende.strasse]
+name   = "Street"
+symbol = "."
+farbe  = "weiss"
+klammern = "()"
+geraeusch = "Somewhere a dog is barking."
+
+[gelaende.haus]
+name   = "Building"
+symbol = "#"
+farbe  = "hellweiss"
+klammern = "[]"
+
+[gelaende.tempel]
+name   = "Temple"
+symbol = "T"
+farbe  = "hellcyan"
+klammern = "[]"
+geruch   = "A hint of incense hangs in the air."
+geraeusch = "It is so quiet that you can hear your own breath."
+
+[gelaende.wald]
+name   = "Forest"
+symbol = "♣"
+farbe  = "gruen"
+klammern = "{}"
+deko     = "o&"          # Trees around forest rooms
+deko_dichte = 60
+geruch   = "It smells of damp leaves, moss and mushrooms."
+geraeusch = "Birds are chirping, and somewhere a branch cracks."
+
+[gelaende.lichtung]
+name   = "Meadow"
+symbol = "\""
+farbe  = "hellgruen"
+klammern = "()"
+deko     = "o"
+deko_dichte = 25
+geruch   = "The sweet scent of blossom is in the air."
+geraeusch = "Bees are humming among the flowers."
+
+[gelaende.garten]
+name     = "Garden"
+symbol   = "%"
+farbe    = "hellgruen"
+klammern = "()"
+deko     = "o&"            # scattered trees and bushes
+deko_dichte = 45           # Per cent of the free places around the room
+geruch   = "It smells of herbs and blossom."
+geraeusch = "Bees are humming busily."
+
+[gelaende.wasser]
+name   = "Water"
+symbol = "~"
+farbe  = "hellblau"
+klammern = "()"
+geruch   = "It smells of water and reeds."
+geraeusch = "Water is lapping softly."
+
+[gelaende.berg]
+name   = "Rock"
+symbol = "^"
+farbe  = "grau"
+klammern = "<>"
+geraeusch = "The wind whistles around the rocks."
+
+[gelaende.hoehle]
+name   = "Cave"
+symbol = "o"
+farbe  = "grau"
+klammern = "<>"
+geruch   = "It smells damp and musty."
+geraeusch = "Water is dripping from the ceiling somewhere."
+gefuehl  = "The walls are damp and cold."
+
+# ---------------------------------------------------------------------
+# Colours of the decorations on the town map (character = colour)
+# Decorations are set on terrain types or rooms with
+#   deko = "o&"                  scattered around the box
+#   deko_richtung = { sued = "~" }  a whole side, e.g. a stream
+# ---------------------------------------------------------------------
+[deko]
+"o" = "gruen"
+"&" = "hellgruen"
+"~" = "hellblau"
+"^" = "grau"
+
+# ---------------------------------------------------------------------
+# Details for MUD directories (MSSP). The server itself sends the name, number
+# of players, uptime etc. – here you can add more or override them.
+# Everything is optional.
+# ---------------------------------------------------------------------
+[mssp]
+GENRE    = "Fantasy"
+GAMEPLAY = "Adventure"
+STATUS   = "Alpha"
+# HOSTNAME = "mud.example.com"
+# WEBSITE  = "https://..."
+# CONTACT  = "you@example.com"
+# DISCORD  = "https://discord.gg/..."
+
+# ---------------------------------------------------------------------
+# Money: units and conversion
+# ---------------------------------------------------------------------
+# All amounts in the data (wert, preis, geld ...) are given in the SMALLEST
+# unit. With these units, 1475 for example is shown as "14 gold 7 silver 5 copper".
+# Without units there is only one currency with the name from 'waehrung'.
+[geld]
+anzeige = "lang"        # "lang" = 2 gold 5 silver, "kurz" = 2G 5S
+
+[[geld.einheiten]]
+name     = "gold"
+mehrzahl = "gold"       # e.g. "crowns" / "coins" for the plural
+kurz     = "G"
+wert     = 100          # 1 gold = 100 copper
+
+[[geld.einheiten]]
+name     = "silver"
+kurz     = "S"
+wert     = 10
+
+[[geld.einheiten]]
+name     = "copper"
+kurz     = "C"
+wert     = 1            # the smallest unit always has wert = 1
+
+# ---------------------------------------------------------------------
+# Appearance: what lists look like in the game (preview in the world editor)
+# ---------------------------------------------------------------------
+[darstellung]
+haendler    = "kategorien"   # einfach, tabelle, pergament, kategorien (simple, table, parchment, categories)
+spielstand  = "beides"       # einfach, bogen, kompakt, beides (simple, sheet, compact, both: score / score full)
+spielerbuch = "buch"         # einfach, buch, schalter (simple, book, switches)
+inventar    = "figur"        # einfach or figur (worn things on a figure, the rest beside it)
+rahmen      = "unicode"      # unicode or ascii (old clients always get ascii)
+

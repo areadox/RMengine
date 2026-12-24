@@ -5,6 +5,8 @@
 //! für die Vorschau). Sie bekommt fertige Daten und liefert Text mit
 //! Farbmarkierungen wie `{gelb}...{/}`; sie kennt die Welt nicht.
 
+use crate::sprache::begriff;
+use sprache_makro::{t, tf};
 // ---------------------------------------------------------------------------
 // Stile
 // ---------------------------------------------------------------------------
@@ -195,7 +197,7 @@ fn laden_einfach(l: &Laden) -> String {
     let mut t = String::new();
     let hat_waren = l.waren.iter().any(|g| !g.zeilen.is_empty());
     if hat_waren || !l.ankauf.is_empty() {
-        t.push_str(&format!("{{fett}}{} verkauft:{{/}}\n", l.titel));
+        t.push_str(&tf!("{{fett}}{} verkauft:{{/}}\n", l.titel));
         for g in &l.waren {
             if !g.titel.is_empty() {
                 t.push_str(&format!("  {{cyan}}{}{{/}}\n", g.titel));
@@ -247,7 +249,7 @@ fn laden_tabelle(l: &Laden, w: usize) -> String {
     t.push_str(&format!("{}{}{}\n", g("║"), mitte(&format!("{{fett}}{{hellgelb}}~ {} ~{{/}}", l.titel), innen), g("║")));
     let abschnitt = |t: &mut String, titel: &str, zeilen: Vec<(String, String, String)>| {
         t.push_str(&trenner("╠", "╤", "╣", "═"));
-        t.push_str(&zeile("Nr".into(), format!("{{fett}}{titel}{{/}}"), "Preis".into()));
+        t.push_str(&zeile(t!("Nr").into(), format!("{{fett}}{titel}{{/}}"), t!("Preis").into()));
         t.push_str(&trenner("╟", "┼", "╢", "─"));
         for (nr, name, preis) in zeilen {
             t.push_str(&zeile(nr, name, preis));
@@ -264,7 +266,7 @@ fn laden_tabelle(l: &Laden, w: usize) -> String {
         }
     }
     if !waren.is_empty() {
-        abschnitt(&mut t, "Ware", waren);
+        abschnitt(&mut t, t!("Ware"), waren);
     }
     if !l.lehren.is_empty() {
         let lehren = l
@@ -305,7 +307,7 @@ fn laden_pergament(l: &Laden, w: usize) -> String {
     };
     let hat_waren = l.waren.iter().any(|g| !g.zeilen.is_empty());
     if hat_waren {
-        t.push_str(&zeile(&mitte(&format!("{{fett}}~ {} bietet feil ~{{/}}", l.titel), innen)));
+        t.push_str(&zeile(&mitte(&tf!("{{fett}}~ {} bietet feil ~{{/}}", l.titel), innen)));
         t.push_str(&zeile(""));
         for gr in &l.waren {
             if !gr.titel.is_empty() {
@@ -441,7 +443,7 @@ pub fn spielstand(stil: &str, b: &Bogen, breite: usize) -> String {
 }
 
 fn spielstand_einfach(b: &Bogen) -> String {
-    let mut t = format!("{{fett}}Spielstand von {}{{/}}{}\n", b.name, b.marke);
+    let mut t = tf!("{{fett}}Spielstand von {}{{/}}{}\n", b.name, b.marke);
     if !b.untertitel.is_empty() {
         t.push_str(&format!("{{grau}}{}{{/}}\n", b.untertitel));
     }
@@ -458,7 +460,7 @@ fn spielstand_einfach(b: &Bogen) -> String {
     let e = &b.erfahrung;
     t.push_str(&format!(
         "\n  {{fett}}{}{{/}} [{}] {:>4}/{} EP\n",
-        links(&format!("Stufe {}", b.stufe), 12),
+        links(&tf!("Stufe {}", b.stufe), 12),
         balken_text(e.akt, e.max, 20, '#', '-', &e.farbe),
         e.akt,
         e.max
@@ -467,9 +469,9 @@ fn spielstand_einfach(b: &Bogen) -> String {
         t.push_str(&format!("  {{hellgelb}}{h}{{/}}\n"));
     }
     t.push_str(&format!("  {{grau}}{}{{/}}\n", b.statistik));
-    t.push_str(&format!("  Geld: {{hellgelb}}{}{{/}}\n", b.geld));
+    t.push_str(&tf!("  Geld: {{hellgelb}}{}{{/}}\n", b.geld));
     if !b.wirkungen.is_empty() {
-        t.push_str(&format!("  {{hellcyan}}Es wirkt: {}{{/}}\n", b.wirkungen));
+        t.push_str(&tf!("  {{hellcyan}}Es wirkt: {}{{/}}\n", b.wirkungen));
     }
     if !b.werte.is_empty() {
         t.push_str("\n{gelb}Werte{/}\n");
@@ -477,9 +479,9 @@ fn spielstand_einfach(b: &Bogen) -> String {
             t.push_str(&format!("  {} {:>4}{}\n", links(name, 13), wert, bonus_text(*bonus)));
         }
     }
-    t.push_str("\n{gelb}Ausrüstung{/}\n");
+    t.push_str(t!("\n{gelb}Ausrüstung{/}\n"));
     if b.ausruestung.is_empty() {
-        t.push_str("  nichts angelegt\n");
+        t.push_str(t!("  nichts angelegt\n"));
     }
     for (platz, ding) in &b.ausruestung {
         t.push_str(&format!("  {} {}\n", links(platz, 13), ding));
@@ -531,16 +533,16 @@ fn spielstand_bogen(b: &Bogen, w: usize) -> String {
     }
     t.push_str(&g(&format!("├{}┬{}┤", "─".repeat(links_b), "─".repeat(rechts_b))));
     t.push('\n');
-    let mut l: Vec<String> = vec!["{gelb}WERTE{/}".into()];
+    let mut l: Vec<String> = vec![t!("{gelb}WERTE{/}").into()];
     l.extend(b.werte.iter().map(|(n, v, bo)| format!("{} {:>3}{}", links(n, 12), v, bonus_text(*bo))));
-    let mut r: Vec<String> = vec!["{gelb}AUSRÜSTUNG{/}".into()];
+    let mut r: Vec<String> = vec![t!("{gelb}AUSRÜSTUNG{/}").into()];
     if b.ausruestung.is_empty() {
-        r.push("nichts angelegt".into());
+        r.push(t!("nichts angelegt").into());
     }
     r.extend(b.ausruestung.iter().map(|(p, d)| format!("{} {d}", links(p, 8))));
     r.push(String::new());
-    r.push(format!("{} {{hellgelb}}{}{{/}}", links("Geld", 8), b.geld));
-    r.push(format!("{} {}", links("Gewicht", 8), b.gewicht));
+    r.push(format!("{} {{hellgelb}}{}{{/}}", links(t!("Geld"), 8), b.geld));
+    r.push(format!("{} {}", links(t!("Gewicht"), 8), b.gewicht));
     for i in 0..l.len().max(r.len()) {
         let a = l.get(i).cloned().unwrap_or_default();
         let c = r.get(i).cloned().unwrap_or_default();
@@ -550,7 +552,7 @@ fn spielstand_bogen(b: &Bogen, w: usize) -> String {
     t.push('\n');
     t.push_str(&zeile(&format!("{{grau}}{}{{/}}", b.statistik)));
     if !b.wirkungen.is_empty() {
-        t.push_str(&zeile(&format!("{{hellcyan}}Es wirkt: {}{{/}}", b.wirkungen)));
+        t.push_str(&zeile(&tf!("{{hellcyan}}Es wirkt: {}{{/}}", b.wirkungen)));
     }
     t.push_str(&g(&format!("└{}┘", "─".repeat(innen))));
     t
@@ -568,7 +570,7 @@ fn spielstand_kompakt(b: &Bogen, w: usize) -> String {
     let kurz = |x: &Balken| format!("{} [{}] {}/{}", x.kurz, balken_text(x.akt, x.max, 10, '■', '□', &x.farbe), x.akt, x.max);
     let balken: Vec<String> = b.balken.iter().map(kurz).collect();
     t.push_str(&format!(" {}\n", balken.join("   ")));
-    t.push_str(&format!(
+    t.push_str(&tf!(
         " {}   Geld {{hellgelb}}{}{{/}}   Gewicht {}\n",
         kurz(&b.erfahrung),
         b.geld,
@@ -579,14 +581,14 @@ fn spielstand_kompakt(b: &Bogen, w: usize) -> String {
         .iter()
         .map(|(n, v, _)| format!("{{gelb}}{}{{/}} {v}", n.chars().take(3).collect::<String>().to_uppercase()))
         .collect();
-    let waffe = b.ausruestung.iter().find(|(p, _)| p == "Waffe").map(|(_, d)| format!("   Waffe: {d}")).unwrap_or_default();
+    let waffe = b.ausruestung.iter().find(|(p, _)| p == "Waffe" || p == "Weapon").map(|(_, d)| tf!("   Waffe: {d}")).unwrap_or_default();
     t.push_str(&format!(" {}{waffe}\n", werte.join("  ")));
     t.push_str(&format!(" {{grau}}{}{{/}}\n", b.statistik));
     for h in &b.hinweise {
         t.push_str(&format!(" {{hellgelb}}{h}{{/}}\n"));
     }
     if !b.wirkungen.is_empty() {
-        t.push_str(&format!(" {{hellcyan}}Es wirkt: {}{{/}}\n", b.wirkungen));
+        t.push_str(&tf!(" {{hellcyan}}Es wirkt: {}{{/}}\n", b.wirkungen));
     }
     let laenge = breite(t.lines().next().unwrap_or_default());
     t.push_str(&format!("{{grau}}{}{{/}}", "═".repeat(laenge)));
@@ -627,9 +629,9 @@ pub fn spielerbuch(stil: &str, b: &Buch, breite: usize) -> String {
 
 fn wert_farbig(e: &Einstellung) -> String {
     match e.schalter {
-        Some(true) => "{hellgruen}an{/}".into(),
-        Some(false) => "{grau}aus{/}".into(),
-        None => e.wert.clone(),
+        Some(true) => t!("{hellgruen}an{/}").into(),
+        Some(false) => t!("{grau}aus{/}").into(),
+        None => begriff(&e.wert).to_string(),
     }
 }
 
@@ -638,7 +640,7 @@ fn spielerbuch_einfach(b: &Buch) -> String {
     for (titel, liste) in &b.abschnitte {
         t.push_str(&format!("\n{{fett}}{titel}{{/}}\n"));
         for e in liste {
-            t.push_str(&format!("  {{gelb}}{}{{/}} {} {{grau}}{}{{/}}\n", links(&e.name, 15), links(&wert_farbig(e), 9), e.hilfe));
+            t.push_str(&format!("  {{gelb}}{}{{/}} {} {{grau}}{}{{/}}\n", links(begriff(&e.name), 15), links(&wert_farbig(e), 9), e.hilfe));
         }
     }
     for (titel, zeilen) in &b.info {
@@ -672,7 +674,7 @@ fn spielerbuch_buch(b: &Buch, w: usize) -> String {
             t.push_str(&zeile(&format!(
                 "{{gelb}}{:>2}{{/}} {} [{}] {{grau}}{}{{/}}",
                 e.nr,
-                links(&e.name, 14),
+                links(begriff(&e.name), 14),
                 mitte(&wert_farbig(e), 10),
                 e.hilfe
             )));
@@ -704,16 +706,16 @@ fn spielerbuch_schalter(b: &Buch) -> String {
                     let teile: Vec<String> = e
                         .auswahl
                         .iter()
-                        .map(|a| if *a == e.wert { format!("{{hellgruen}}[{a}]{{/}}") } else { format!("{{grau}}{a}{{/}}") })
+                        .map(|a| if *a == e.wert { format!("{{hellgruen}}[{}]{{/}}", begriff(a)) } else { format!("{{grau}}{}{{/}}", begriff(a)) })
                         .collect();
                     format!("‹ {} ›", teile.join(" │ "))
                 }
-                None => format!("{{hellgelb}}{}{{/}}", e.wert),
+                None => format!("{{hellgelb}}{}{{/}}", begriff(&e.wert)),
             };
             if e.schalter.is_some() {
-                t.push_str(&format!("  {{gelb}}{:>2}{{/}} {feld} {}\n", e.nr, e.name));
+                t.push_str(&format!("  {{gelb}}{:>2}{{/}} {feld} {}\n", e.nr, begriff(&e.name)));
             } else {
-                t.push_str(&format!("  {{gelb}}{:>2}{{/}} {} {feld}\n", e.nr, links(&e.name, 15)));
+                t.push_str(&format!("  {{gelb}}{:>2}{{/}} {} {feld}\n", e.nr, links(begriff(&e.name), 15)));
             }
         }
     }
@@ -789,7 +791,7 @@ pub struct Inventar {
 
 /// Kurzer Name ohne Artikel: "ein roter Heiltrank" -> "Roter Heiltrank"
 pub fn kurzname(name: &str) -> String {
-    const ARTIKEL: &[&str] = &["ein", "eine", "einen", "einer", "eines", "der", "die", "das", "den", "dem", "des", "etwas"];
+    const ARTIKEL: &[&str] = &["ein", "eine", "einen", "einer", "eines", "der", "die", "das", "den", "dem", "des", "etwas", "a", "an", "the", "some"];
     let rest = match name.split_once(' ') {
         Some((a, r)) if ARTIKEL.contains(&a.to_lowercase().as_str()) => r,
         _ => name,
@@ -834,7 +836,7 @@ pub fn inventar_figur(inv: &Inventar, bild: &str, plaetze: &[FigurPlatz], breite
     let mut liste: Vec<String> = Vec::new();
     let mut gruppen = inv.gruppen.clone();
     if !ohne_platz.is_empty() {
-        gruppen.insert(0, ("Angelegt".into(), ohne_platz));
+        gruppen.insert(0, (t!("Angelegt").into(), ohne_platz));
     }
     for (titel, eintraege) in &gruppen {
         if eintraege.is_empty() {
@@ -847,7 +849,7 @@ pub fn inventar_figur(inv: &Inventar, bild: &str, plaetze: &[FigurPlatz], breite
         liste.extend(eintraege.iter().cloned());
     }
     if liste.is_empty() {
-        liste.push("{grau}Du trägst nichts bei dir.{/}".into());
+        liste.push(t!("{grau}Du trägst nichts bei dir.{/}").into());
     }
     let links_breite = raster.iter().map(|z| z.len()).max().unwrap_or(0) + 3;
     let rest = breite.saturating_sub(links_breite + 1);
@@ -893,18 +895,18 @@ pub fn beispiel_inventar(geld: &str) -> Inventar {
     let g = |t: &str, e: &[&str]| (t.to_string(), e.iter().map(|s| s.to_string()).collect::<Vec<_>>());
     Inventar {
         angelegt: vec![
-            ("waffe".into(), "ein Messer".into()),
-            ("kopf".into(), "eine Lederkappe".into()),
-            ("koerper".into(), "ein Lederwams".into()),
-            ("licht".into(), "eine Fackel".into()),
+            ("waffe".into(), t!("ein Messer").into()),
+            ("kopf".into(), t!("eine Lederkappe").into()),
+            ("koerper".into(), t!("ein Lederwams").into()),
+            ("licht".into(), t!("eine Fackel").into()),
         ],
         gruppen: vec![
-            g("Waffen", &["Kurzschwert"]),
-            g("Tränke", &["Roter Heiltrank (2)"]),
-            g("Sonstiges", &["Karte", "Spielerbuch"]),
-            g("Essen", &["Handvoll Schwarzbeeren"]),
+            g(t!("Waffen"), &[t!("Kurzschwert")]),
+            g(t!("Tränke"), &[t!("Roter Heiltrank (2)")]),
+            g(t!("Sonstiges"), &[t!("Karte"), t!("Spielerbuch")]),
+            g(t!("Essen"), &[t!("Handvoll Schwarzbeeren")]),
         ],
-        fuss: vec![format!("{{grau}}Gewicht 9/70{{/}}   Geld: {{hellgelb}}{geld}{{/}}")],
+        fuss: vec![tf!("{{grau}}Gewicht 9/70{{/}}   Geld: {{hellgelb}}{geld}{{/}}")],
     }
 }
 
@@ -913,34 +915,34 @@ pub fn beispiel_laden(gruppiert: bool, geld: &dyn Fn(u64) -> String) -> Laden {
     let z = |nr, name: &str, preis, info: &str| Zeile { nr, name: name.into(), preis: geld(preis), info: info.into() };
     let waren = if gruppiert {
         vec![
-            Gruppe { titel: "Essen".into(), zeilen: vec![z(1, "Ein Laib Brot", 20, ""), z(2, "Ein roter Apfel", 15, "")] },
+            Gruppe { titel: t!("Essen").into(), zeilen: vec![z(1, t!("Ein Laib Brot"), 20, ""), z(2, t!("Ein roter Apfel"), 15, "")] },
             Gruppe {
-                titel: "Tränke".into(),
-                zeilen: vec![z(3, "Ein roter Heiltrank", 250, "+40 LP"), z(4, "Ein blauer Manatrank", 250, "+30 MP")],
+                titel: t!("Tränke").into(),
+                zeilen: vec![z(3, t!("Ein roter Heiltrank"), 250, t!("+40 LP")), z(4, t!("Ein blauer Manatrank"), 250, "+30 MP")],
             },
             Gruppe {
-                titel: "Taschen und Behälter".into(),
-                zeilen: vec![z(5, "Ein Lederbeutel", 50, "fasst 8"), z(6, "Ein Rucksack", 300, "fasst 40, -25 %")],
+                titel: t!("Taschen und Behälter").into(),
+                zeilen: vec![z(5, t!("Ein Lederbeutel"), 50, t!("fasst 8")), z(6, t!("Ein Rucksack"), 300, t!("fasst 40, -25 %"))],
             },
         ]
     } else {
         vec![Gruppe {
             titel: String::new(),
             zeilen: vec![
-                z(1, "Ein Laib Brot", 20, ""),
-                z(2, "Ein roter Apfel", 15, ""),
-                z(3, "Ein roter Heiltrank", 250, "+40 LP"),
-                z(4, "Ein blauer Manatrank", 250, "+30 MP"),
-                z(5, "Ein Lederbeutel", 50, "fasst 8"),
-                z(6, "Ein Rucksack", 300, "fasst 40, -25 %"),
+                z(1, t!("Ein Laib Brot"), 20, ""),
+                z(2, t!("Ein roter Apfel"), 15, ""),
+                z(3, t!("Ein roter Heiltrank"), 250, t!("+40 LP")),
+                z(4, t!("Ein blauer Manatrank"), 250, "+30 MP"),
+                z(5, t!("Ein Lederbeutel"), 50, t!("fasst 8")),
+                z(6, t!("Ein Rucksack"), 300, t!("fasst 40, -25 %")),
             ],
         }]
     };
     Laden {
-        titel: "Gretas Krämerladen".into(),
+        titel: t!("Gretas Krämerladen").into(),
         waren,
-        ankauf: "Kauft an: alles (50 % des Werts)".into(),
-        lehren: vec![Zeile { nr: 1, name: "Orientierung".into(), preis: format!("{} je Stufe", geld(80)), info: "bis 30, du: 5".into() }],
+        ankauf: t!("Kauft an: alles (50 % des Werts)").into(),
+        lehren: vec![Zeile { nr: 1, name: t!("Orientierung").into(), preis: tf!("{} je Stufe", geld(80)), info: t!("bis 30, du: 5").into() }],
         lehren_titel: "lehrt".into(),
     }
 }
@@ -956,35 +958,35 @@ pub fn beispiel_bogen(geld: &dyn Fn(u64) -> String) -> Bogen {
         zusatz: String::new(),
     };
     Bogen {
-        name: "Lyra der Zauberlehrling".into(),
+        name: t!("Lyra der Zauberlehrling").into(),
         marke: String::new(),
-        untertitel: "Elfe · Gilde der Magier · Stufe 3".into(),
+        untertitel: t!("Elfe · Gilde der Magier · Stufe 3").into(),
         stufe: 3,
-        balken: vec![bk("Leben", "LP", 90, 90, "gruen"), bk("Mana", "MP", 63, 95, "cyan"), bk("Ausdauer", "AP", 100, 100, "gelb")],
+        balken: vec![bk(t!("Leben"), t!("LP"), 90, 90, "gruen"), bk("Mana", "MP", 63, 95, "cyan"), bk(t!("Ausdauer"), t!("AP"), 100, 100, "gelb")],
         erfahrung: Balken {
-            name: "Erfahrung".into(),
+            name: t!("Erfahrung").into(),
             kurz: "EP".into(),
             akt: 70,
             max: 100,
             farbe: "hellmagenta".into(),
-            zusatz: "bis Stufe 4".into(),
+            zusatz: t!("bis Stufe 4").into(),
         },
-        hinweise: vec!["2 Punkte zu verteilen (steigere <wert>)".into()],
+        hinweise: vec![t!("2 Punkte zu verteilen (steigere <wert>)").into()],
         werte: vec![
-            ("Stärke".into(), 9, -1),
-            ("Geschick".into(), 12, 2),
-            ("Ausdauer".into(), 10, 0),
-            ("Intelligenz".into(), 12, 2),
-            ("Weisheit".into(), 10, 0),
+            (t!("Stärke").into(), 9, -1),
+            (t!("Geschick").into(), 12, 2),
+            (t!("Ausdauer").into(), 10, 0),
+            (t!("Intelligenz").into(), 12, 2),
+            (t!("Weisheit").into(), 10, 0),
         ],
-        ausruestung: vec![("Waffe".into(), "ein Zauberstab".into()), ("Rücken".into(), "ein Rucksack".into())],
+        ausruestung: vec![(t!("Waffe").into(), t!("ein Zauberstab").into()), (t!("Rücken").into(), t!("ein Rucksack").into())],
         geld: geld(1475),
         gewicht: "7/67".into(),
-        statistik: "Siege 5 · Tode 0 · Erkundet 5/26 · Spielzeit 12 Min".into(),
-        wirkungen: "Schutzschild".into(),
+        statistik: t!("Siege 5 · Tode 0 · Erkundet 5/26 · Spielzeit 12 Min").into(),
+        wirkungen: t!("Schutzschild").into(),
         abschnitte: vec![(
-            "Können".into(),
-            vec![("Fertigkeiten".into(), "4 (Magie 7, Orientierung 5)".into()), ("Zauber".into(), "3 (Feuerpfeil …)".into())],
+            t!("Können").into(),
+            vec![(t!("Fertigkeiten").into(), t!("4 (Magie 7, Orientierung 5)").into()), (t!("Zauber").into(), t!("3 (Feuerpfeil …)").into())],
         )],
     }
 }
@@ -1008,22 +1010,22 @@ pub fn beispiel_buch() -> Buch {
         hilfe: hilfe.into(),
     };
     Buch {
-        titel: "Spielerbuch von Lyra".into(),
+        titel: t!("Spielerbuch von Lyra").into(),
         abschnitte: vec![
             (
-                "Anzeige".into(),
+                t!("Anzeige").into(),
                 vec![
-                    s(1, "farben", true, "farbige Texte"),
-                    s(2, "karte", true, "Karte beim Umsehen"),
-                    a(3, "kartengroesse", "normal", &["klein", "normal", "gross"], "Größe der Karte"),
-                    a(4, "kartenlage", "daneben", &["daneben", "oben"], "Text neben der Karte"),
-                    s(5, "kurz", false, "ohne Raumbeschreibung"),
+                    s(1, "farben", true, t!("farbige Texte")),
+                    s(2, "karte", true, t!("Karte beim Umsehen")),
+                    a(3, "kartengroesse", "normal", &["klein", "normal", "gross"], t!("Größe der Karte")),
+                    a(4, "kartenlage", "daneben", &["daneben", "oben"], t!("Text neben der Karte")),
+                    s(5, "kurz", false, t!("ohne Raumbeschreibung")),
                 ],
             ),
-            ("Kampf".into(), vec![s(6, "autoangriff", true, "weiter angreifen"), s(7, "kampfzahlen", true, "Schaden als Zahl")]),
+            (t!("Kampf").into(), vec![s(6, "autoangriff", true, t!("weiter angreifen")), s(7, "kampfzahlen", true, t!("Schaden als Zahl"))]),
         ],
-        info: vec![("Deine Figur".into(), vec![("titel".into(), "der Zauberlehrling".into())])],
-        fuss: "Ändern: spielerbuch <nr|einstellung> [wert]".into(),
+        info: vec![(t!("Deine Figur").into(), vec![(t!("titel").into(), t!("der Zauberlehrling").into())])],
+        fuss: t!("Ändern: spielerbuch <nr|einstellung> [wert]").into(),
     }
 }
 

@@ -4,6 +4,7 @@
 //! in den TOML-Dateien aussehen. Beim Laden wird alles gründlich geprüft, damit
 //! Tippfehler sofort mit einer verständlichen Meldung auffallen.
 
+use sprache_makro::{t, tf};
 use crate::beschreibung::{self, BeschreibungDef, Detail};
 use crate::oberwelt::{self, Oberwelt};
 use crate::text;
@@ -72,18 +73,20 @@ impl Richtung {
     /// Der Name, wie ihn Spieler lesen.
     pub fn anzeige(self) -> &'static str {
         match self {
-            Richtung::Nord => "Norden",
-            Richtung::Nordost => "Nordosten",
-            Richtung::Ost => "Osten",
-            Richtung::Suedost => "Südosten",
-            Richtung::Sued => "Süden",
-            Richtung::Suedwest => "Südwesten",
-            Richtung::West => "Westen",
-            Richtung::Nordwest => "Nordwesten",
+            Richtung::Nord => t!("Norden"),
+            Richtung::Nordost => t!("Nordosten"),
+            Richtung::Ost => t!("Osten"),
+            Richtung::Suedost => t!("Südosten"),
+            Richtung::Sued => t!("Süden"),
+            Richtung::Suedwest => t!("Südwesten"),
+            Richtung::West => t!("Westen"),
+            Richtung::Nordwest => t!("Nordwesten"),
+            Richtung::Hoch if crate::sprache::en() => "up",
             Richtung::Hoch => "oben",
+            Richtung::Runter if crate::sprache::en() => "down",
             Richtung::Runter => "unten",
-            Richtung::Rein => "hinein",
-            Richtung::Raus => "hinaus",
+            Richtung::Rein => t!("hinein"),
+            Richtung::Raus => t!("hinaus"),
         }
     }
 
@@ -142,18 +145,18 @@ impl Richtung {
     /// "geht nach Norden" / "geht hinein"
     pub fn geht(self) -> String {
         match self {
-            Richtung::Rein => "geht hinein".into(),
-            Richtung::Raus => "geht hinaus".into(),
-            _ => format!("geht nach {}", self.anzeige()),
+            Richtung::Rein => t!("geht hinein").into(),
+            Richtung::Raus => t!("geht hinaus").into(),
+            _ => tf!("geht nach {}", self.anzeige()),
         }
     }
 
     /// Meldung im Zielraum, wenn jemand in diese Richtung gegangen ist.
     pub fn kommt(self) -> String {
         match self {
-            Richtung::Rein => "kommt von draußen herein".into(),
-            Richtung::Raus => "kommt heraus".into(),
-            _ => format!("kommt von {} herein", self.gegenteil().anzeige()),
+            Richtung::Rein => t!("kommt von draußen herein").into(),
+            Richtung::Raus => t!("kommt heraus").into(),
+            _ => tf!("kommt von {} herein", self.gegenteil().anzeige()),
         }
     }
 }
@@ -166,6 +169,8 @@ impl Richtung {
 #[serde(deny_unknown_fields, default)]
 pub struct WeltConfig {
     pub name: String,
+    /// "de" (Standard) oder "en": Sprache aller eingebauten Texte (Befehle, Hilfe, Meldungen)
+    pub sprache: String,
     pub port: u16,
     pub startraum: String,
     pub willkommen: String,
@@ -210,7 +215,8 @@ pub struct WeltConfig {
 impl Default for WeltConfig {
     fn default() -> Self {
         WeltConfig {
-            name: "Namenlose Welt".into(),
+            name: t!("Namenlose Welt").into(),
+            sprache: "de".into(),
             port: 4000,
             startraum: String::new(),
             willkommen: String::new(),
@@ -454,18 +460,18 @@ impl Default for ZeitConfig {
             tag: 9,
             abend: 18,
             nacht: 21,
-            text_morgen: "Im Osten färbt sich der Himmel rot – die Sonne geht auf.".into(),
-            text_tag: "Die Sonne steht nun hoch am Himmel.".into(),
-            text_abend: "Die Sonne sinkt, und die Schatten werden länger.".into(),
-            text_nacht: "Es wird dunkel. Die ersten Sterne erscheinen.".into(),
-            zusatz_morgen: "Es ist früher Morgen.".into(),
+            text_morgen: t!("Im Osten färbt sich der Himmel rot – die Sonne geht auf.").into(),
+            text_tag: t!("Die Sonne steht nun hoch am Himmel.").into(),
+            text_abend: t!("Die Sonne sinkt, und die Schatten werden länger.").into(),
+            text_nacht: t!("Es wird dunkel. Die ersten Sterne erscheinen.").into(),
+            zusatz_morgen: t!("Es ist früher Morgen.").into(),
             zusatz_tag: String::new(),
-            zusatz_abend: "Es ist Abend.".into(),
-            zusatz_nacht: "Es ist Nacht.".into(),
-            text_fruehling: "Der Frühling ist gekommen.".into(),
-            text_sommer: "Der Sommer beginnt.".into(),
-            text_herbst: "Es wird Herbst.".into(),
-            text_winter: "Der Winter hält Einzug.".into(),
+            zusatz_abend: t!("Es ist Abend.").into(),
+            zusatz_nacht: t!("Es ist Nacht.").into(),
+            text_fruehling: t!("Der Frühling ist gekommen.").into(),
+            text_sommer: t!("Der Sommer beginnt.").into(),
+            text_herbst: t!("Es wird Herbst.").into(),
+            text_winter: t!("Der Winter hält Einzug.").into(),
             wetter_minuten: 15,
         }
     }
@@ -516,7 +522,7 @@ pub struct TuerDef {
 impl Default for TuerDef {
     fn default() -> Self {
         TuerDef {
-            name: "die Tür".into(),
+            name: t!("die Tür").into(),
             woerter: Vec::new(),
             beschreibung: String::new(),
             zu: true,
@@ -890,7 +896,7 @@ impl TeilDef {
             v.text = if !self.text_andere.is_empty() {
                 self.text_andere.replace("{name}", besitzer)
             } else {
-                format!("{} von {besitzer}.", text::gross(&self.name))
+                tf!("{} von {besitzer}.", text::gross(&self.name))
             };
         }
         (id, d)
@@ -903,7 +909,7 @@ impl TeilDef {
         if let Some(letztes) = self.name.split_whitespace().last() {
             woerter.push(letztes.to_string());
         }
-        let text = if self.text.is_empty() { format!("{} – nichts Besonderes daran.", text::gross(&self.name)) } else { self.text.clone() };
+        let text = if self.text.is_empty() { tf!("{} – nichts Besonderes daran.", text::gross(&self.name)) } else { self.text.clone() };
         let d = crate::beschreibung::DetailDef {
             text,
             woerter,
@@ -1787,12 +1793,22 @@ impl Daten {
 
 /// Lädt die komplette Welt aus einem Ordner.
 /// Gibt bei Fehlern eine Liste verständlicher Meldungen zurück.
+/// Meldungen und Standardtexte erscheinen in der Sprache der Welt.
 pub fn laden(ordner: &Path) -> Result<Daten, Vec<String>> {
+    let englisch = fs::read_to_string(ordner.join("welt.toml"))
+        .ok()
+        .and_then(|t| t.parse::<toml::Table>().ok())
+        .and_then(|t| Some(t.get("welt")?.get("sprache")?.as_str()? == "en"))
+        .unwrap_or(false);
+    crate::sprache::mit(englisch, || laden_uebersetzt(ordner))
+}
+
+fn laden_uebersetzt(ordner: &Path) -> Result<Daten, Vec<String>> {
     let welt_pfad = ordner.join("welt.toml");
     let inhalt = fs::read_to_string(&welt_pfad)
-        .map_err(|e| vec![format!("Kann '{}' nicht lesen: {}", welt_pfad.display(), e)])?;
+        .map_err(|e| vec![tf!("Kann '{}' nicht lesen: {}", welt_pfad.display(), e)])?;
     let wd: WeltDatei = toml::from_str(&inhalt)
-        .map_err(|e| vec![format!("Fehler in 'welt.toml':\n{}", toml_fehler_uebersetzen(&e))])?;
+        .map_err(|e| vec![tf!("Fehler in 'welt.toml':\n{}", toml_fehler_uebersetzen(&e))])?;
 
     let mut d = Daten {
         welt: wd.welt,
@@ -1845,14 +1861,14 @@ pub fn laden(ordner: &Path) -> Result<Daten, Vec<String>> {
         let inhalt = match fs::read_to_string(&pfad) {
             Ok(i) => i,
             Err(e) => {
-                fehler.push(format!("Kann '{datei}' nicht lesen: {e}"));
+                fehler.push(tf!("Kann '{datei}' nicht lesen: {e}"));
                 continue;
             }
         };
         let tabelle: toml::Table = match toml::from_str(&inhalt) {
             Ok(t) => t,
             Err(e) => {
-                fehler.push(format!("Fehler in '{datei}':\n{}", toml_fehler_uebersetzen(&e)));
+                fehler.push(tf!("Fehler in '{datei}':\n{}", toml_fehler_uebersetzen(&e)));
                 continue;
             }
         };
@@ -1913,7 +1929,7 @@ pub fn laden(ordner: &Path) -> Result<Daten, Vec<String>> {
                 e.quelle = datei.clone();
                 id_pruefen(&e.id, $art, &datei, &mut fehler);
                 if $ziel.contains_key(&e.id) {
-                    fehler.push(format!("[{}] {} '{}' gibt es doppelt.", datei, $art, e.id));
+                    fehler.push(tf!("[{}] {} '{}' gibt es doppelt.", datei, $art, e.id));
                 } else {
                     $ziel.insert(e.id.clone(), e);
                 }
@@ -1927,20 +1943,20 @@ pub fn laden(ordner: &Path) -> Result<Daten, Vec<String>> {
             (d, n)
         })
         .collect();
-    einsortieren!(raeume, d.raeume, "Raum");
-    einsortieren!(gegenstaende, d.gegenstaende, "Gegenstand");
+    einsortieren!(raeume, d.raeume, t!("Raum"));
+    einsortieren!(gegenstaende, d.gegenstaende, t!("Gegenstand"));
     einsortieren!(monster, d.monster, "Monster");
     einsortieren!(npcs, d.monster, "NPC");
-    einsortieren!(fertigkeiten, d.fertigkeiten, "Fertigkeit");
-    einsortieren!(zauber, d.zauber, "Zauber");
-    einsortieren!(bibliothek, d.bibliothek, "Beschreibung");
-    einsortieren!(rassen, d.rassen, "Rasse");
-    einsortieren!(gilden, d.gilden, "Gilde");
-    einsortieren!(berufe, d.berufe, "Beruf");
+    einsortieren!(fertigkeiten, d.fertigkeiten, t!("Fertigkeit"));
+    einsortieren!(zauber, d.zauber, t!("Zauber"));
+    einsortieren!(bibliothek, d.bibliothek, t!("Beschreibung"));
+    einsortieren!(rassen, d.rassen, t!("Rasse"));
+    einsortieren!(gilden, d.gilden, t!("Gilde"));
+    einsortieren!(berufe, d.berufe, t!("Beruf"));
     einsortieren!(quests, d.quests, "Quest");
-    einsortieren!(eigene, d.eigene_befehle, "Befehl");
-    einsortieren!(koerper, d.koerper, "Körper");
-    einsortieren!(wetter, d.wetter, "Wetter");
+    einsortieren!(eigene, d.eigene_befehle, t!("Befehl"));
+    einsortieren!(koerper, d.koerper, t!("Körper"));
+    einsortieren!(wetter, d.wetter, t!("Wetter"));
     leichen_anlegen(&mut d);
 
     d.oberwelt = oberwelt::laden(ordner, &mut fehler);
@@ -1972,7 +1988,7 @@ fn leichen_anlegen(d: &mut Daten) {
             continue;
         }
         let von = if m.dativ.is_empty() { m.name.clone() } else { m.dativ.clone() };
-        let name = if l.name.is_empty() { format!("die Leiche von {von}") } else { l.name.clone() };
+        let name = if l.name.is_empty() { tf!("die Leiche von {von}") } else { l.name.clone() };
         let mut t = toml::Table::new();
         t.insert("id".into(), leichen_id(&m.id).into());
         t.insert("name".into(), name.clone().into());
@@ -1980,12 +1996,12 @@ fn leichen_anlegen(d: &mut Daten) {
         t.insert("akkusativ".into(), akk.into());
         let dativ = if l.dativ.is_empty() { name.replacen("die ", "der ", 1) } else { l.dativ.clone() };
         t.insert("dativ".into(), dativ.into());
-        let bodentext = if l.bodentext.is_empty() { format!("{} liegt hier.", text::gross(&name)) } else { l.bodentext.clone() };
+        let bodentext = if l.bodentext.is_empty() { tf!("{} liegt hier.", text::gross(&name)) } else { l.bodentext.clone() };
         t.insert("bodentext".into(), bodentext.into());
         let beschreibung =
-            if l.beschreibung.is_empty() { format!("{} liegt reglos am Boden.", text::gross(&m.name)) } else { l.beschreibung.clone() };
+            if l.beschreibung.is_empty() { tf!("{} liegt reglos am Boden.", text::gross(&m.name)) } else { l.beschreibung.clone() };
         t.insert("beschreibung".into(), beschreibung.into());
-        let mut woerter: Vec<toml::Value> = ["leiche", "kadaver", "ueberreste"].iter().map(|w| (*w).into()).collect();
+        let mut woerter: Vec<toml::Value> = ["leiche", "kadaver", "ueberreste", "corpse"].iter().map(|w| (*w).into()).collect();
         woerter.extend(l.schluesselwoerter.iter().map(|w| w.clone().into()));
         t.insert("schluesselwoerter".into(), toml::Value::Array(woerter));
         t.insert("typ".into(), "sonstiges".into());
@@ -2037,6 +2053,7 @@ fn geld_einheiten(g: &GeldConfig, waehrung: &str) -> Vec<crate::darstellung::Ein
 /// Macht die englischen Meldungen des TOML-Lesers verständlicher.
 pub fn toml_fehler_uebersetzen(e: &toml::de::Error) -> String {
     let mut t = e.to_string();
+    let en = crate::sprache::en();
     // Bei einem vertippten Feldnamen das passende Feld vorschlagen
     if let Some(rest) = t.split("unknown field `").nth(1) {
         if let Some((falsch, erlaubt)) = rest.split_once("`, expected one of ") {
@@ -2046,9 +2063,12 @@ pub fn toml_fehler_uebersetzen(e: &toml::de::Error) -> String {
                 .filter(|f| !f.is_empty())
                 .collect();
             if let Some(v) = text::vorschlag(falsch, felder.iter()) {
-                t = format!("Meintest du '{v}'? {t}");
+                t = tf!("Meintest du '{v}'? {t}");
             }
         }
+    }
+    if en {
+        return t;
     }
     for (en, de) in [
         ("TOML parse error at line", "Fehler in Zeile"),
@@ -2093,20 +2113,20 @@ const ARTEN: &[&str] =
 
 fn art_anzeige(art: &str) -> &'static str {
     match art {
-        "raum" => "Raum",
-        "gegenstand" => "Gegenstand",
+        "raum" => t!("Raum"),
+        "gegenstand" => t!("Gegenstand"),
         "monster" => "Monster",
         "npc" => "NPC",
-        "fertigkeit" => "Fertigkeit",
-        "zauber" => "Zauber",
-        "rasse" => "Rasse",
-        "gilde" => "Gilde",
-        "beruf" => "Beruf",
+        "fertigkeit" => t!("Fertigkeit"),
+        "zauber" => t!("Zauber"),
+        "rasse" => t!("Rasse"),
+        "gilde" => t!("Gilde"),
+        "beruf" => t!("Beruf"),
         "quest" => "Quest",
-        "befehl" => "Befehl",
-        "koerper" => "Körper",
-        "wetter" => "Wetter",
-        _ => "Beschreibung",
+        "befehl" => t!("Befehl"),
+        "koerper" => t!("Körper"),
+        "wetter" => t!("Wetter"),
+        _ => t!("Beschreibung"),
     }
 }
 
@@ -2123,22 +2143,22 @@ fn roh_einlesen(tabelle: toml::Table, datei: &str, roh: &mut Vec<Roh>, fehler: &
     for (schluessel, wert) in tabelle {
         let Some(art) = ARTEN.iter().copied().find(|a| *a == schluessel) else {
             let namen: Vec<String> = ARTEN.iter().map(|a| a.to_string()).collect();
-            let tipp = text::vorschlag(&schluessel, namen.iter()).map(|v| format!(" Meintest du [[{v}]]?")).unwrap_or_default();
-            fehler.push(format!("[{datei}] Unbekannter Abschnitt '{schluessel}'.{tipp}"));
+            let tipp = text::vorschlag(&schluessel, namen.iter()).map(|v| tf!(" Meintest du [[{v}]]?")).unwrap_or_default();
+            fehler.push(tf!("[{datei}] Unbekannter Abschnitt '{schluessel}'.{tipp}"));
             continue;
         };
         match (art, wert) {
             ("npc", toml::Value::Table(t)) => roh.push(Roh { art, datei: datei.to_string(), t }),
-            ("npc", _) => fehler.push(format!("[{datei}] Ein NPC steht als [npc] in seiner eigenen Datei.")),
+            ("npc", _) => fehler.push(tf!("[{datei}] Ein NPC steht als [npc] in seiner eigenen Datei.")),
             (_, toml::Value::Array(liste)) => {
                 for e in liste {
                     match e {
                         toml::Value::Table(t) => roh.push(Roh { art, datei: datei.to_string(), t }),
-                        _ => fehler.push(format!("[{datei}] Einträge müssen als [[{art}]] geschrieben werden.")),
+                        _ => fehler.push(tf!("[{datei}] Einträge müssen als [[{art}]] geschrieben werden.")),
                     }
                 }
             }
-            _ => fehler.push(format!("[{datei}] Bitte [[{art}]] (mit doppelten Klammern) schreiben.")),
+            _ => fehler.push(tf!("[{datei}] Bitte [[{art}]] (mit doppelten Klammern) schreiben.")),
         }
     }
 }
@@ -2188,7 +2208,7 @@ fn vererbung_aufloesen(roh: &[Roh], fehler: &mut Vec<String>) -> Vec<(usize, tom
             None => t,
             Some(toml::Value::String(eltern_id)) => {
                 if r.art == "raum" {
-                    fehler.push(format!("{wo}: Räume können nicht erben."));
+                    fehler.push(tf!("{wo}: Räume können nicht erben."));
                     return None;
                 }
                 let Some(&j) = index.get(&(art_gruppe(r.art).to_string(), eltern_id.clone())) else {
@@ -2198,13 +2218,13 @@ fn vererbung_aufloesen(roh: &[Roh], fehler: &mut Vec<String>) -> Vec<(usize, tom
                         .map(|(_, id)| id.clone())
                         .collect();
                     let tipp = text::vorschlag(&eltern_id, kandidaten.iter())
-                        .map(|v| format!(" Meintest du '{v}'?"))
+                        .map(|v| tf!(" Meintest du '{v}'?"))
                         .unwrap_or_default();
-                    fehler.push(format!("{wo}: erbt von '{eltern_id}', den es nicht gibt.{tipp}"));
+                    fehler.push(tf!("{wo}: erbt von '{eltern_id}', den es nicht gibt.{tipp}"));
                     return None;
                 };
                 if kette.contains(&j) || j == i {
-                    fehler.push(format!("{wo}: Die Vererbung dreht sich im Kreis (über '{eltern_id}')."));
+                    fehler.push(tf!("{wo}: Die Vererbung dreht sich im Kreis (über '{eltern_id}')."));
                     return None;
                 }
                 kette.push(i);
@@ -2215,7 +2235,7 @@ fn vererbung_aufloesen(roh: &[Roh], fehler: &mut Vec<String>) -> Vec<(usize, tom
                 mischen(eltern, t)
             }
             Some(_) => {
-                fehler.push(format!("{wo}: 'erbt' muss eine ID in Anführungszeichen sein."));
+                fehler.push(tf!("{wo}: 'erbt' muss eine ID in Anführungszeichen sein."));
                 return None;
             }
         };
@@ -2231,7 +2251,7 @@ fn vererbung_aufloesen(roh: &[Roh], fehler: &mut Vec<String>) -> Vec<(usize, tom
             Some(toml::Value::Boolean(true)) => continue, // nur zum Erben da
             Some(toml::Value::Boolean(false)) | None => {}
             Some(_) => {
-                fehler.push(format!("[{}] 'vorlage' muss true oder false sein.", roh[i].datei));
+                fehler.push(tf!("[{}] 'vorlage' muss true oder false sein.", roh[i].datei));
                 continue;
             }
         }
@@ -2259,7 +2279,7 @@ fn toml_dateien_sammeln(ordner: &Path, liste: &mut Vec<PathBuf>) {
 fn id_pruefen(id: &str, art: &str, datei: &str, fehler: &mut Vec<String>) {
     let ok = !id.is_empty() && id.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');
     if !ok {
-        fehler.push(format!(
+        fehler.push(tf!(
             "[{datei}] {art} '{id}': Eine ID darf nur aus Kleinbuchstaben (ohne Umlaute), Ziffern und _ bestehen."
         ));
     }
@@ -2270,9 +2290,9 @@ fn verweis<T>(map: &BTreeMap<String, T>, id: &str, wo: &str, art: &str, fehler: 
     if map.contains_key(id) {
         return;
     }
-    let mut m = format!("{wo}: {art} '{id}' gibt es nicht.");
+    let mut m = tf!("{wo}: {art} '{id}' gibt es nicht.");
     if let Some(v) = text::vorschlag(id, map.keys()) {
-        m += &format!(" Meintest du '{v}'?");
+        m += &tf!(" Meintest du '{v}'?");
     }
     fehler.push(m);
 }
@@ -2281,73 +2301,76 @@ fn verweis<T>(map: &BTreeMap<String, T>, id: &str, wo: &str, art: &str, fehler: 
 fn raum_verweis(d: &Daten, id: &str, wo: &str, fehler: &mut Vec<String>) {
     if oberwelt::ist_oberwelt(id) {
         if !d.raum_existiert(id) {
-            fehler.push(format!("{wo}: '{id}' ist kein begehbares Feld der Oberwelt."));
+            fehler.push(tf!("{wo}: '{id}' ist kein begehbares Feld der Oberwelt."));
         }
     } else {
-        verweis(&d.raeume, id, wo, "Raum", fehler);
+        verweis(&d.raeume, id, wo, t!("Raum"), fehler);
     }
 }
 
 fn farbe_pruefen(farbe: &str, wo: &str, fehler: &mut Vec<String>) {
     if !farbe.is_empty() && !text::ist_farbe(farbe) {
         let namen: Vec<String> = text::FARBEN.iter().skip(2).map(|(n, _)| n.to_string()).collect();
-        fehler.push(format!("{wo}: Unbekannte Farbe '{farbe}'. Erlaubt: {}", namen.join(", ")));
+        fehler.push(tf!("{wo}: Unbekannte Farbe '{farbe}'. Erlaubt: {}", namen.join(", ")));
     }
 }
 
 fn pruefen(d: &mut Daten, fehler: &mut Vec<String>, warn: &mut Vec<String>) {
     // --- welt.toml ---
+    if !matches!(d.welt.sprache.as_str(), "de" | "en") {
+        fehler.push(t!("welt.toml: 'sprache' muss \"de\" oder \"en\" sein.").into());
+    }
     if d.welt.startraum.is_empty() {
-        fehler.push("welt.toml: 'startraum' fehlt.".into());
+        fehler.push(t!("welt.toml: 'startraum' fehlt.").into());
     } else {
         raum_verweis(d, &d.welt.startraum, "welt.toml (startraum)", fehler);
     }
     if !["kasten", "linien"].contains(&d.welt.stadtkarte_stil.as_str()) {
-        fehler.push("welt.toml: 'stadtkarte_stil' muss \"kasten\" oder \"linien\" sein.".into());
+        fehler.push(t!("welt.toml: 'stadtkarte_stil' muss \"kasten\" oder \"linien\" sein.").into());
     }
     if d.welt.karten_hintergrund.chars().count() != 1 {
-        fehler.push("welt.toml: 'karten_hintergrund' muss genau ein Zeichen sein (z.B. \"*\" oder \" \").".into());
+        fehler.push(t!("welt.toml: 'karten_hintergrund' muss genau ein Zeichen sein (z.B. \"*\" oder \" \").").into());
     }
     for (zeichen, farbe) in &d.deko_farben {
         if zeichen.chars().count() != 1 {
-            fehler.push(format!("welt.toml [deko]: '{zeichen}' muss genau ein Zeichen sein."));
+            fehler.push(tf!("welt.toml [deko]: '{zeichen}' muss genau ein Zeichen sein."));
         }
         farbe_pruefen(farbe, &format!("welt.toml [deko] '{zeichen}'"), fehler);
     }
     {
         let k = &d.kampf;
         if !["behalten", "fallen_lassen"].contains(&k.tod_gegenstaende.as_str()) {
-            fehler.push("welt.toml [kampf]: 'tod_gegenstaende' muss \"behalten\" oder \"fallen_lassen\" sein.".into());
+            fehler.push(t!("welt.toml [kampf]: 'tod_gegenstaende' muss \"behalten\" oder \"fallen_lassen\" sein.").into());
         }
         if !k.wiederbelebung_raum.is_empty() {
             raum_verweis(d, &k.wiederbelebung_raum, "welt.toml [kampf] (wiederbelebung_raum)", fehler);
         }
         if !k.waffenlos_fertigkeit.is_empty() {
-            verweis(&d.fertigkeiten, &k.waffenlos_fertigkeit, "welt.toml [kampf]", "Fertigkeit", fehler);
+            verweis(&d.fertigkeiten, &k.waffenlos_fertigkeit, "welt.toml [kampf]", t!("Fertigkeit"), fehler);
         }
         if k.ep_basis <= 0.0 || k.waffenlos_erholung <= 0.0 {
-            fehler.push("welt.toml [kampf]: 'ep_basis' und 'waffenlos_erholung' müssen größer als 0 sein.".into());
+            fehler.push(t!("welt.toml [kampf]: 'ep_basis' und 'waffenlos_erholung' müssen größer als 0 sein.").into());
         }
     }
     if d.welt.takt_sekunden == 0 {
-        fehler.push("welt.toml: 'takt_sekunden' muss mindestens 1 sein.".into());
+        fehler.push(t!("welt.toml: 'takt_sekunden' muss mindestens 1 sein.").into());
     }
     for g in &d.start.gegenstaende {
-        verweis(&d.gegenstaende, g, "welt.toml [start]", "Gegenstand", fehler);
+        verweis(&d.gegenstaende, g, "welt.toml [start]", t!("Gegenstand"), fehler);
     }
     for f in d.start.fertigkeiten.keys() {
-        verweis(&d.fertigkeiten, f, "welt.toml [start]", "Fertigkeit", fehler);
+        verweis(&d.fertigkeiten, f, "welt.toml [start]", t!("Fertigkeit"), fehler);
     }
     for z in &d.start.zauber {
-        verweis(&d.zauber, z, "welt.toml [start]", "Zauber", fehler);
+        verweis(&d.zauber, z, "welt.toml [start]", t!("Zauber"), fehler);
     }
     for (id, g) in &d.gelaende {
         let wo = format!("welt.toml [gelaende.{id}]");
         if g.symbol.chars().count() != 1 {
-            fehler.push(format!("{wo}: 'symbol' muss genau ein Zeichen sein."));
+            fehler.push(tf!("{wo}: 'symbol' muss genau ein Zeichen sein."));
         }
         if g.klammern.chars().count() != 2 {
-            fehler.push(format!("{wo}: 'klammern' müssen genau zwei Zeichen sein, z.B. \"()\" oder \"[]\"."));
+            fehler.push(tf!("{wo}: 'klammern' müssen genau zwei Zeichen sein, z.B. \"()\" oder \"[]\"."));
         }
         farbe_pruefen(&g.farbe, &wo, fehler);
     }
@@ -2355,20 +2378,20 @@ fn pruefen(d: &mut Daten, fehler: &mut Vec<String>, warn: &mut Vec<String>) {
     // --- Räume ---
     let mut ausgaenge_neu = Vec::new();
     for r in d.raeume.values() {
-        let wo = format!("[{}] Raum '{}'", r.quelle, r.id);
+        let wo = tf!("[{}] Raum '{}'", r.quelle, r.id);
         let mut aus = BTreeMap::new();
         for (richt, ziel) in &r.ausgaenge_roh {
             match Richtung::aus_text(richt) {
                 Some(ri) => {
-                    raum_verweis(d, ziel, &format!("{wo}, Ausgang '{richt}'"), fehler);
+                    raum_verweis(d, ziel, &tf!("{wo}, Ausgang '{richt}'"), fehler);
                     aus.insert(ri, ziel.clone());
                 }
                 None => {
                     let namen: Vec<String> = Richtung::ALLE.iter().map(|r| r.schluessel().to_string()).collect();
                     let tipp = text::vorschlag(richt, namen.iter())
-                        .map(|v| format!(" Meintest du '{v}'?"))
+                        .map(|v| tf!(" Meintest du '{v}'?"))
                         .unwrap_or_default();
-                    fehler.push(format!(
+                    fehler.push(tf!(
                         "{wo}: '{richt}' ist keine Richtung.{tipp} Erlaubt: {}",
                         namen.join(", ")
                     ));
@@ -2377,26 +2400,26 @@ fn pruefen(d: &mut Daten, fehler: &mut Vec<String>, warn: &mut Vec<String>) {
         }
         ausgaenge_neu.push((r.id.clone(), aus));
         if !r.gelaende.is_empty() {
-            verweis(&d.gelaende, &r.gelaende, &wo, "Gelände", fehler);
+            verweis(&d.gelaende, &r.gelaende, &wo, t!("Gelände"), fehler);
         }
         if r.symbol.chars().count() > 1 {
-            fehler.push(format!("{wo}: 'symbol' muss genau ein Zeichen sein."));
+            fehler.push(tf!("{wo}: 'symbol' muss genau ein Zeichen sein."));
         }
         for richt in r.deko_richtung.keys() {
             match Richtung::aus_text(richt) {
                 Some(ri) if ri.versatz().2 == 0 && ri.versatz() != (0, 0, 0) => {}
-                _ => fehler.push(format!("{wo}: deko_richtung '{richt}' – erlaubt sind nur Himmelsrichtungen (nord, nordost, ...).")),
+                _ => fehler.push(tf!("{wo}: deko_richtung '{richt}' – erlaubt sind nur Himmelsrichtungen (nord, nordost, ...).")),
             }
         }
         if r.deko_dichte.is_some_and(|x| x > 100) {
-            fehler.push(format!("{wo}: 'deko_dichte' ist eine Prozentzahl (0 bis 100)."));
+            fehler.push(tf!("{wo}: 'deko_dichte' ist eine Prozentzahl (0 bis 100)."));
         }
         if !r.klammern.is_empty() && r.klammern.chars().count() != 2 {
-            fehler.push(format!("{wo}: 'klammern' müssen genau zwei Zeichen sein, z.B. \"()\"."));
+            fehler.push(tf!("{wo}: 'klammern' müssen genau zwei Zeichen sein, z.B. \"()\"."));
         }
         farbe_pruefen(&r.farbe, &wo, fehler);
         for g in &r.gegenstaende {
-            verweis(&d.gegenstaende, g, &wo, "Gegenstand", fehler);
+            verweis(&d.gegenstaende, g, &wo, t!("Gegenstand"), fehler);
         }
         for m in &r.monster {
             verweis(&d.monster, m, &wo, "Monster", fehler);
@@ -2405,7 +2428,7 @@ fn pruefen(d: &mut Daten, fehler: &mut Vec<String>, warn: &mut Vec<String>) {
             verweis(&d.monster, n, &wo, "NPC", fehler);
         }
         if r.beschreibung.trim().is_empty() {
-            warn.push(format!("{wo}: hat keine Beschreibung."));
+            warn.push(tf!("{wo}: hat keine Beschreibung."));
         }
     }
     // NPCs leben wie Monster in den Räumen
@@ -2423,13 +2446,13 @@ fn pruefen(d: &mut Daten, fehler: &mut Vec<String>, warn: &mut Vec<String>) {
     if let Some(ow) = &d.oberwelt {
         let mut neu = Vec::new();
         for e in &ow.eingaenge {
-            verweis(&d.raeume, &e.raum, &format!("oberwelt.toml, Eingang '{}'", e.name), "Raum", fehler);
+            verweis(&d.raeume, &e.raum, &tf!("oberwelt.toml, Eingang '{}'", e.name), t!("Raum"), fehler);
             neu.push((e.raum.clone(), oberwelt::id(e.x, e.y)));
         }
         for o in &ow.orte {
-            let wo = format!("oberwelt.toml, Ort '{}'", o.name);
+            let wo = tf!("oberwelt.toml, Ort '{}'", o.name);
             for g in &o.gegenstaende {
-                verweis(&d.gegenstaende, g, &wo, "Gegenstand", fehler);
+                verweis(&d.gegenstaende, g, &wo, t!("Gegenstand"), fehler);
             }
             for m in &o.monster {
                 verweis(&d.monster, m, &wo, "Monster", fehler);
@@ -2465,20 +2488,20 @@ fn pruefen(d: &mut Daten, fehler: &mut Vec<String>, warn: &mut Vec<String>) {
     let mut tueren = HashMap::new();
     for r in d.raeume.values() {
         for (k, t) in &r.tueren {
-            let wo = format!("[{}] Raum '{}', Tür '{k}'", r.quelle, r.id);
+            let wo = tf!("[{}] Raum '{}', Tür '{k}'", r.quelle, r.id);
             let Some(richt) = Richtung::aus_text(k) else {
-                fehler.push(format!("{wo}: '{k}' ist keine Richtung (nord, ost, hoch, rein ...)."));
+                fehler.push(tf!("{wo}: '{k}' ist keine Richtung (nord, ost, hoch, rein ...)."));
                 continue;
             };
             let Some(ziel) = r.ausgaenge.get(&richt) else {
-                fehler.push(format!("{wo}: In diese Richtung gibt es keinen Ausgang."));
+                fehler.push(tf!("{wo}: In diese Richtung gibt es keinen Ausgang."));
                 continue;
             };
             if !t.schluessel.is_empty() {
-                verweis(&d.gegenstaende, &t.schluessel, &wo, "Schlüssel (Gegenstand)", fehler);
+                verweis(&d.gegenstaende, &t.schluessel, &wo, t!("Schlüssel (Gegenstand)"), fehler);
             }
             if t.verschlossen && t.schluessel.is_empty() {
-                warn.push(format!("{wo}: ist verschlossen, hat aber keinen Schlüssel – öffnen geht dann nur per Skript."));
+                warn.push(tf!("{wo}: ist verschlossen, hat aber keinen Schlüssel – öffnen geht dann nur per Skript."));
             }
             let schluessel = format!("{}:{}", r.id, richt.anzeige());
             tueren.insert((r.id.clone(), richt), (schluessel.clone(), t.clone()));
@@ -2501,7 +2524,7 @@ fn pruefen(d: &mut Daten, fehler: &mut Vec<String>, warn: &mut Vec<String>) {
     for r in d.raeume.values() {
         let k = (r.karte.clone(), r.x, r.y, r.z);
         if let Some(anderer) = d.koordinaten.get(&k) {
-            warn.push(format!(
+            warn.push(tf!(
                 "[{}] Raum '{}' liegt auf denselben Koordinaten ({}, {}, {}) wie '{}'. Auf der Karte ist nur einer zu sehen.",
                 r.quelle, r.id, r.x, r.y, r.z, anderer
             ));
@@ -2515,7 +2538,7 @@ fn pruefen(d: &mut Daten, fehler: &mut Vec<String>, warn: &mut Vec<String>) {
                     continue;
                 }
                 if (z.x, z.y, z.z) != (r.x + dx, r.y + dy, r.z + dz) {
-                    warn.push(format!(
+                    warn.push(tf!(
                         "[{}] Raum '{}': Ausgang {} führt zu '{}' ({}, {}, {}), der dort nicht liegt. Erwartet: ({}, {}, {}). Die Verbindung fehlt deshalb auf der Karte.",
                         r.quelle, r.id, richt.schluessel(), z.id, z.x, z.y, z.z, r.x + dx, r.y + dy, r.z + dz
                     ));
@@ -2536,7 +2559,7 @@ fn pruefen(d: &mut Daten, fehler: &mut Vec<String>, warn: &mut Vec<String>) {
         }
         for r in d.raeume.values() {
             if !gesehen.contains(&r.id) {
-                warn.push(format!("[{}] Raum '{}' ist vom Startraum aus nicht erreichbar.", r.quelle, r.id));
+                warn.push(tf!("[{}] Raum '{}' ist vom Startraum aus nicht erreichbar.", r.quelle, r.id));
             }
         }
     }
@@ -2545,7 +2568,7 @@ fn pruefen(d: &mut Daten, fehler: &mut Vec<String>, warn: &mut Vec<String>) {
     {
         let mut pruefe = |ids: Vec<String>, wo: String| {
             for id in ids {
-                verweis(&d.bibliothek, &id, &wo, "Beschreibung", fehler);
+                verweis(&d.bibliothek, &id, &wo, t!("Beschreibung"), fehler);
             }
         };
         let mit_details = |nutzt: &[String], details: &BTreeMap<String, Detail>| {
@@ -2554,58 +2577,58 @@ fn pruefen(d: &mut Daten, fehler: &mut Vec<String>, warn: &mut Vec<String>) {
             ids
         };
         for r in d.raeume.values() {
-            pruefe(mit_details(&r.nutzt, &r.details), format!("[{}] Raum '{}', nutzt", r.quelle, r.id));
+            pruefe(mit_details(&r.nutzt, &r.details), tf!("[{}] Raum '{}', nutzt", r.quelle, r.id));
         }
         for (id, g) in &d.gelaende {
             pruefe(g.nutzt.clone(), format!("welt.toml [gelaende.{id}], nutzt"));
         }
         for g in d.gegenstaende.values() {
-            pruefe(mit_details(&g.nutzt, &g.details), format!("[{}] Gegenstand '{}', nutzt", g.quelle, g.id));
+            pruefe(mit_details(&g.nutzt, &g.details), tf!("[{}] Gegenstand '{}', nutzt", g.quelle, g.id));
         }
         for m in d.monster.values() {
             pruefe(mit_details(&m.nutzt, &m.details), format!("[{}] Monster '{}', nutzt", m.quelle, m.id));
         }
         for b in d.bibliothek.values() {
-            pruefe(mit_details(&b.nutzt, &b.details), format!("[{}] Beschreibung '{}', nutzt", b.quelle, b.id));
+            pruefe(mit_details(&b.nutzt, &b.details), tf!("[{}] Beschreibung '{}', nutzt", b.quelle, b.id));
         }
         if let Some(ow) = &d.oberwelt {
             for (z, f) in &ow.felder {
                 pruefe(f.nutzt.clone(), format!("oberwelt.toml [feld.\"{z}\"], nutzt"));
             }
             for o in &ow.orte {
-                pruefe(mit_details(&o.nutzt, &o.details), format!("oberwelt.toml, Ort '{}', nutzt", o.name));
+                pruefe(mit_details(&o.nutzt, &o.details), tf!("oberwelt.toml, Ort '{}', nutzt", o.name));
             }
         }
     }
 
     // --- Gegenstände ---
     for g in d.gegenstaende.values() {
-        let wo = format!("[{}] Gegenstand '{}'", g.quelle, g.id);
+        let wo = tf!("[{}] Gegenstand '{}'", g.quelle, g.id);
         if !g.fertigkeit.is_empty() {
-            verweis(&d.fertigkeiten, &g.fertigkeit, &wo, "Fertigkeit", fehler);
+            verweis(&d.fertigkeiten, &g.fertigkeit, &wo, t!("Fertigkeit"), fehler);
         }
         if g.erholung.is_some_and(|e| e <= 0.0) {
-            fehler.push(format!("{wo}: 'erholung' muss größer als 0 sein."));
+            fehler.push(tf!("{wo}: 'erholung' muss größer als 0 sein."));
         }
         if !GEGENSTAND_TYPEN.contains(&g.typ.as_str()) {
-            warn.push(format!("{wo}: unbekannter Typ '{}'. Bekannt: {}", g.typ, GEGENSTAND_TYPEN.join(", ")));
+            warn.push(tf!("{wo}: unbekannter Typ '{}'. Bekannt: {}", g.typ, GEGENSTAND_TYPEN.join(", ")));
         }
         if !g.platz.is_empty() && !PLAETZE.contains(&g.platz.as_str()) {
-            warn.push(format!("{wo}: unbekannter Platz '{}'. Bekannt: {}", g.platz, PLAETZE.join(", ")));
+            warn.push(tf!("{wo}: unbekannter Platz '{}'. Bekannt: {}", g.platz, PLAETZE.join(", ")));
         }
         if g.fassungsvermoegen < 0 || g.gewicht_reduktion > 100 {
-            fehler.push(format!("{wo}: 'fassungsvermoegen' darf nicht negativ sein, 'gewicht_reduktion' ist 0 bis 100 (Prozent)."));
+            fehler.push(tf!("{wo}: 'fassungsvermoegen' darf nicht negativ sein, 'gewicht_reduktion' ist 0 bis 100 (Prozent)."));
         }
         if g.fassungsvermoegen == 0 && (g.max_dinge > 0 || g.gewicht_reduktion > 0 || !g.nur_typen.is_empty()) {
-            warn.push(format!("{wo}: hat Behälter-Angaben, aber kein 'fassungsvermoegen' – es passt nichts hinein."));
+            warn.push(tf!("{wo}: hat Behälter-Angaben, aber kein 'fassungsvermoegen' – es passt nichts hinein."));
         }
         for t in &g.nur_typen {
             if !GEGENSTAND_TYPEN.contains(&t.as_str()) {
-                warn.push(format!("{wo}: unbekannter Typ '{t}' in nur_typen."));
+                warn.push(tf!("{wo}: unbekannter Typ '{t}' in nur_typen."));
             }
         }
         if (g.typ == "waffe" || g.typ == "ruestung") && g.platz.is_empty() {
-            warn.push(format!("{wo}: ist eine {} ohne 'platz' und kann darum nicht angelegt werden.", g.typ));
+            warn.push(tf!("{wo}: ist eine {} ohne 'platz' und kann darum nicht angelegt werden.", g.typ));
         }
     }
 
@@ -2613,98 +2636,98 @@ fn pruefen(d: &mut Daten, fehler: &mut Vec<String>, warn: &mut Vec<String>) {
     for m in d.monster.values() {
         let wo = format!("[{}] Monster '{}'", m.quelle, m.id);
         if m.erholung <= 0.0 {
-            fehler.push(format!("{wo}: 'erholung' muss größer als 0 sein."));
+            fehler.push(tf!("{wo}: 'erholung' muss größer als 0 sein."));
         }
         for f in m.fertigkeiten.keys() {
-            verweis(&d.fertigkeiten, f, &wo, "Fertigkeit", fehler);
+            verweis(&d.fertigkeiten, f, &wo, t!("Fertigkeit"), fehler);
         }
         for z in &m.zauber {
-            verweis(&d.zauber, z, &wo, "Zauber", fehler);
+            verweis(&d.zauber, z, &wo, t!("Zauber"), fehler);
         }
         for b in &m.beute {
-            verweis(&d.gegenstaende, &b.gegenstand, &format!("{wo}, Beute"), "Gegenstand", fehler);
+            verweis(&d.gegenstaende, &b.gegenstand, &format!("{wo}, Beute"), t!("Gegenstand"), fehler);
             if b.chance > 100 {
-                fehler.push(format!("{wo}: Beute-Chance {} ist größer als 100.", b.chance));
+                fehler.push(tf!("{wo}: Beute-Chance {} ist größer als 100.", b.chance));
             }
         }
         if m.wander_chance > 100 || m.sprech_chance > 100 {
-            fehler.push(format!("{wo}: Chancen werden in Prozent angegeben (0 bis 100)."));
+            fehler.push(tf!("{wo}: Chancen werden in Prozent angegeben (0 bis 100)."));
         }
         if m.ist_npc && m.gespraech.begruessung.ist_leer() && m.thema.is_empty() {
-            warn.push(format!("{wo}: Der NPC hat keine [npc.gespraech]-Antworten und kann nicht reden."));
+            warn.push(tf!("{wo}: Der NPC hat keine [npc.gespraech]-Antworten und kann nicht reden."));
         }
         if m.lebenspunkte <= 0 {
-            fehler.push(format!("{wo}: 'lebenspunkte' muss größer als 0 sein."));
+            fehler.push(tf!("{wo}: 'lebenspunkte' muss größer als 0 sein."));
         }
     }
 
     // --- Fertigkeiten ---
     for f in d.fertigkeiten.values() {
-        let wo = format!("[{}] Fertigkeit '{}'", f.quelle, f.id);
+        let wo = tf!("[{}] Fertigkeit '{}'", f.quelle, f.id);
         for v in &f.voraussetzungen {
-            verweis(&d.fertigkeiten, v, &wo, "Fertigkeit", fehler);
+            verweis(&d.fertigkeiten, v, &wo, t!("Fertigkeit"), fehler);
         }
         if !f.attribut.is_empty() && !d.start.werte.contains_key(&f.attribut) {
-            warn.push(format!(
+            warn.push(tf!(
                 "{wo}: Attribut '{}' gibt es in [start.werte] nicht.",
                 f.attribut
             ));
         }
         if f.lernchance > 100 {
-            fehler.push(format!("{wo}: 'lernchance' ist eine Prozentzahl (0 bis 100)."));
+            fehler.push(tf!("{wo}: 'lernchance' ist eine Prozentzahl (0 bis 100)."));
         }
     }
 
     // --- Zauber ---
     for z in d.zauber.values() {
-        let wo = format!("[{}] Zauber '{}'", z.quelle, z.id);
+        let wo = tf!("[{}] Zauber '{}'", z.quelle, z.id);
         if !ZAUBER_ZIELE.contains(&z.ziel.as_str()) {
-            fehler.push(format!("{wo}: Ziel '{}' gibt es nicht. Erlaubt: {}", z.ziel, ZAUBER_ZIELE.join(", ")));
+            fehler.push(tf!("{wo}: Ziel '{}' gibt es nicht. Erlaubt: {}", z.ziel, ZAUBER_ZIELE.join(", ")));
         }
         if !z.fertigkeit.is_empty() {
-            verweis(&d.fertigkeiten, &z.fertigkeit, &wo, "Fertigkeit", fehler);
+            verweis(&d.fertigkeiten, &z.fertigkeit, &wo, t!("Fertigkeit"), fehler);
         }
         if z.wirkungen.is_empty() && z.waffen_faktor <= 0.0 {
-            warn.push(format!("{wo}: hat keine Wirkungen."));
+            warn.push(tf!("{wo}: hat keine Wirkungen."));
         }
         if !ZAUBER_TYPEN.contains(&z.typ.as_str()) {
-            fehler.push(format!("{wo}: Typ '{}' gibt es nicht. Erlaubt: zauber, technik", z.typ));
+            fehler.push(tf!("{wo}: Typ '{}' gibt es nicht. Erlaubt: zauber, technik", z.typ));
         }
         if !z.gilde.is_empty() {
-            verweis(&d.gilden, &z.gilde, &wo, "Gilde", fehler);
+            verweis(&d.gilden, &z.gilde, &wo, t!("Gilde"), fehler);
         } else if z.ist_technik() && d.welt.techniken_nur_gilden {
             // Nur eine Warnung, damit ältere Welten weiter starten – benutzbar ist die Technik so nicht
-            warn.push(format!(
+            warn.push(tf!(
                 "{wo}: Kampftechniken gibt es nur für Gilden – ohne gilde = \"...\" kann sie niemand benutzen (oder techniken_nur_gilden = false in welt.toml)."
             ));
         }
         if z.waffen_faktor < 0.0 || z.ausdauer_kosten < 0 || z.mana_kosten < 0 {
-            fehler.push(format!("{wo}: Kosten und Faktoren dürfen nicht negativ sein."));
+            fehler.push(tf!("{wo}: Kosten und Faktoren dürfen nicht negativ sein."));
         }
         if z.ist_technik() && z.ziel != "gegner" && z.waffen_faktor > 0.0 {
-            warn.push(format!("{wo}: Eine Technik mit Waffenschlag braucht ziel = \"gegner\"."));
+            warn.push(tf!("{wo}: Eine Technik mit Waffenschlag braucht ziel = \"gegner\"."));
         }
         for w in &z.wirkungen {
             if !WIRKUNGEN.contains(&w.art.as_str()) {
                 let tipp = text::vorschlag(&w.art, WIRKUNGEN.iter().map(|s| s.to_string()).collect::<Vec<_>>().iter())
-                    .map(|v| format!(" Meintest du '{v}'?"))
+                    .map(|v| tf!(" Meintest du '{v}'?"))
                     .unwrap_or_default();
-                fehler.push(format!("{wo}: Wirkung '{}' gibt es nicht.{tipp} Erlaubt: {}", w.art, WIRKUNGEN.join(", ")));
+                fehler.push(tf!("{wo}: Wirkung '{}' gibt es nicht.{tipp} Erlaubt: {}", w.art, WIRKUNGEN.join(", ")));
             }
             if w.art == "teleport" {
-                raum_verweis(d, &w.raum, &format!("{wo}, Wirkung teleport"), fehler);
+                raum_verweis(d, &w.raum, &tf!("{wo}, Wirkung teleport"), fehler);
             }
             if WIRKUNGEN_MIT_DAUER.contains(&w.art.as_str()) && w.dauer <= 0.0 {
-                fehler.push(format!("{wo}: Die Wirkung '{}' braucht eine 'dauer' in Sekunden.", w.art));
+                fehler.push(tf!("{wo}: Die Wirkung '{}' braucht eine 'dauer' in Sekunden.", w.art));
             }
             if w.dauer < 0.0 || w.intervall.is_some_and(|i| i <= 0.0) {
-                fehler.push(format!("{wo}: 'dauer' und 'intervall' müssen größer als 0 sein."));
+                fehler.push(tf!("{wo}: 'dauer' und 'intervall' müssen größer als 0 sein."));
             }
             if w.art == "bonus" {
                 if w.attribut.is_empty() {
-                    fehler.push(format!("{wo}: Die Wirkung 'bonus' braucht ein 'attribut', z.B. \"staerke\"."));
+                    fehler.push(tf!("{wo}: Die Wirkung 'bonus' braucht ein 'attribut', z.B. \"staerke\"."));
                 } else if !d.start.werte.contains_key(&w.attribut) {
-                    warn.push(format!("{wo}: Attribut '{}' gibt es in [start.werte] nicht.", w.attribut));
+                    warn.push(tf!("{wo}: Attribut '{}' gibt es in [start.werte] nicht.", w.attribut));
                 }
             }
         }
@@ -2715,58 +2738,58 @@ fn pruefen(d: &mut Daten, fehler: &mut Vec<String>, warn: &mut Vec<String>) {
         let wo = format!("[{}] {} '{}'", m.quelle, if m.ist_npc { "NPC" } else { "Monster" }, m.id);
         if let Some(h) = &m.haendler {
             for g in &h.waren {
-                verweis(&d.gegenstaende, g, &format!("{wo}, haendler.waren"), "Gegenstand", fehler);
+                verweis(&d.gegenstaende, g, &format!("{wo}, haendler.waren"), t!("Gegenstand"), fehler);
             }
             for t in &h.ankauf_typen {
                 if !GEGENSTAND_TYPEN.contains(&t.as_str()) {
-                    warn.push(format!("{wo}: unbekannter Typ '{t}' in haendler.ankauf_typen."));
+                    warn.push(tf!("{wo}: unbekannter Typ '{t}' in haendler.ankauf_typen."));
                 }
             }
             for g in &h.waren {
                 if d.gegenstaende.get(g).is_some_and(|g| g.wert <= 0) {
-                    warn.push(format!("{wo}: Die Ware '{g}' hat keinen 'wert' und kostet darum nur 1."));
+                    warn.push(tf!("{wo}: Die Ware '{g}' hat keinen 'wert' und kostet darum nur 1."));
                 }
             }
         }
         for l in &m.lehrt {
             if !d.fertigkeiten.contains_key(&l.id) && !d.zauber.contains_key(&l.id) {
                 let alle: Vec<String> = d.fertigkeiten.keys().chain(d.zauber.keys()).cloned().collect();
-                let tipp = text::vorschlag(&l.id, alle.iter()).map(|v| format!(" Meintest du '{v}'?")).unwrap_or_default();
-                fehler.push(format!("{wo}, lehrt: Eine Fertigkeit oder einen Zauber '{}' gibt es nicht.{tipp}", l.id));
+                let tipp = text::vorschlag(&l.id, alle.iter()).map(|v| tf!(" Meintest du '{v}'?")).unwrap_or_default();
+                fehler.push(tf!("{wo}, lehrt: Eine Fertigkeit oder einen Zauber '{}' gibt es nicht.{tipp}", l.id));
             }
             if !l.gilde.is_empty() {
-                verweis(&d.gilden, &l.gilde, &format!("{wo}, lehrt"), "Gilde", fehler);
+                verweis(&d.gilden, &l.gilde, &format!("{wo}, lehrt"), t!("Gilde"), fehler);
             }
         }
         if !m.gilde.is_empty() {
-            verweis(&d.gilden, &m.gilde, &wo, "Gilde", fehler);
+            verweis(&d.gilden, &m.gilde, &wo, t!("Gilde"), fehler);
         }
         if !m.beruf.is_empty() {
-            verweis(&d.berufe, &m.beruf, &wo, "Beruf", fehler);
+            verweis(&d.berufe, &m.beruf, &wo, t!("Beruf"), fehler);
         }
         if let GeldDef::Bereich(v) = &m.geld {
             if v.len() > 2 {
-                fehler.push(format!("{wo}: 'geld' ist eine Zahl oder [von, bis]."));
+                fehler.push(tf!("{wo}: 'geld' ist eine Zahl oder [von, bis]."));
             }
         }
     }
 
     // --- Rassen, Gilden, Berufe ---
-    for (art, liste) in [("Rasse", &d.rassen), ("Gilde", &d.gilden), ("Beruf", &d.berufe)] {
+    for (art, liste) in [(t!("Rasse"), &d.rassen), (t!("Gilde"), &d.gilden), (t!("Beruf"), &d.berufe)] {
         for g in liste.values() {
             let wo = format!("[{}] {art} '{}'", g.quelle, g.id);
             for f in g.fertigkeiten.keys() {
-                verweis(&d.fertigkeiten, f, &wo, "Fertigkeit", fehler);
+                verweis(&d.fertigkeiten, f, &wo, t!("Fertigkeit"), fehler);
             }
             for z in &g.zauber {
-                verweis(&d.zauber, z, &wo, "Zauber", fehler);
+                verweis(&d.zauber, z, &wo, t!("Zauber"), fehler);
             }
             for r in &g.rassen {
-                verweis(&d.rassen, r, &wo, "Rasse", fehler);
+                verweis(&d.rassen, r, &wo, t!("Rasse"), fehler);
             }
             for w in g.werte.keys() {
                 if !d.start.werte.contains_key(w) {
-                    warn.push(format!("{wo}: Wert '{w}' gibt es in [start.werte] nicht."));
+                    warn.push(tf!("{wo}: Wert '{w}' gibt es in [start.werte] nicht."));
                 }
             }
         }
@@ -2775,41 +2798,41 @@ fn pruefen(d: &mut Daten, fehler: &mut Vec<String>, warn: &mut Vec<String>) {
     // --- Quests ---
     // Körperbau
     for k in d.koerper.values() {
-        let wo = format!("[{}] Körper '{}'", k.quelle, k.id);
+        let wo = tf!("[{}] Körper '{}'", k.quelle, k.id);
         let mut ids = std::collections::HashSet::new();
         for t in &k.teile {
             if t.id.is_empty() || t.name.is_empty() {
-                fehler.push(format!("{wo}: Jedes Körperteil braucht eine id und einen name."));
+                fehler.push(tf!("{wo}: Jedes Körperteil braucht eine id und einen name."));
             } else if !ids.insert(t.id.clone()) {
-                fehler.push(format!("{wo}: Das Körperteil '{}' gibt es doppelt.", t.id));
+                fehler.push(tf!("{wo}: Das Körperteil '{}' gibt es doppelt.", t.id));
             }
             for p in &t.plaetze {
                 if !PLAETZE.contains(&p.as_str()) {
-                    fehler.push(format!("{wo}, Teil '{}': Platz '{p}' gibt es nicht. Bekannt: {}", t.id, PLAETZE.join(", ")));
+                    fehler.push(tf!("{wo}, Teil '{}': Platz '{p}' gibt es nicht. Bekannt: {}", t.id, PLAETZE.join(", ")));
                 }
             }
         }
     }
     if !d.welt.koerper.is_empty() {
-        verweis(&d.koerper, &d.welt.koerper, "welt.toml (koerper)", "Körper", fehler);
+        verweis(&d.koerper, &d.welt.koerper, "welt.toml (koerper)", t!("Körper"), fehler);
     }
     for r in d.rassen.values() {
         if !r.koerper.is_empty() {
-            verweis(&d.koerper, &r.koerper, &format!("[{}] Rasse '{}'", r.quelle, r.id), "Körper", fehler);
+            verweis(&d.koerper, &r.koerper, &tf!("[{}] Rasse '{}'", r.quelle, r.id), t!("Körper"), fehler);
         }
     }
     for m in d.monster.values() {
         if !m.koerper.is_empty() {
-            verweis(&d.koerper, &m.koerper, &format!("[{}] Monster '{}'", m.quelle, m.id), "Körper", fehler);
+            verweis(&d.koerper, &m.koerper, &format!("[{}] Monster '{}'", m.quelle, m.id), t!("Körper"), fehler);
         }
     }
     for b in d.eigene_befehle.values() {
-        let wo = format!("[{}] Befehl '{}'", b.quelle, b.id);
+        let wo = tf!("[{}] Befehl '{}'", b.quelle, b.id);
         if b.woerter.iter().all(|x| x.trim().is_empty()) {
-            fehler.push(format!("{wo}: 'woerter' fehlt – womit ruft man den Befehl auf?"));
+            fehler.push(tf!("{wo}: 'woerter' fehlt – womit ruft man den Befehl auf?"));
         }
         if !["spieler", "baumeister", "admin"].contains(&b.rolle.as_str()) {
-            fehler.push(format!("{wo}: Rolle '{}' gibt es nicht. Erlaubt: spieler, baumeister, admin", b.rolle));
+            fehler.push(tf!("{wo}: Rolle '{}' gibt es nicht. Erlaubt: spieler, baumeister, admin", b.rolle));
         }
         for r in &b.raeume {
             raum_verweis(d, r, &format!("{wo}, raeume"), fehler);
@@ -2818,58 +2841,58 @@ fn pruefen(d: &mut Daten, fehler: &mut Vec<String>, warn: &mut Vec<String>) {
             raum_verweis(d, &b.teleport, &format!("{wo}, teleport"), fehler);
         }
         for g in b.braucht.iter().chain(&b.gib).chain(&b.nimm) {
-            verweis(&d.gegenstaende, g, &format!("{wo}, Gegenstände"), "Gegenstand", fehler);
+            verweis(&d.gegenstaende, g, &tf!("{wo}, Gegenstände"), t!("Gegenstand"), fehler);
         }
         if !b.gilde.is_empty() {
-            verweis(&d.gilden, &b.gilde, &wo, "Gilde", fehler);
+            verweis(&d.gilden, &b.gilde, &wo, t!("Gilde"), fehler);
         }
         if !b.beruf.is_empty() {
-            verweis(&d.berufe, &b.beruf, &wo, "Beruf", fehler);
+            verweis(&d.berufe, &b.beruf, &wo, t!("Beruf"), fehler);
         }
         if !b.fertigkeit.is_empty() {
-            verweis(&d.fertigkeiten, &b.fertigkeit, &wo, "Fertigkeit", fehler);
+            verweis(&d.fertigkeiten, &b.fertigkeit, &wo, t!("Fertigkeit"), fehler);
         }
         if !b.zauber.is_empty() {
-            verweis(&d.zauber, &b.zauber, &wo, "Zauber", fehler);
+            verweis(&d.zauber, &b.zauber, &wo, t!("Zauber"), fehler);
         }
         for t in &b.gegenstand_typen {
             if !GEGENSTAND_TYPEN.contains(&t.as_str()) {
-                warn.push(format!("{wo}: unbekannte Gegenstandsart '{t}'. Bekannt: {}", GEGENSTAND_TYPEN.join(", ")));
+                warn.push(tf!("{wo}: unbekannte Gegenstandsart '{t}'. Bekannt: {}", GEGENSTAND_TYPEN.join(", ")));
             }
         }
         if !b.gegenstand_ort.is_empty() && !GEGENSTAND_ORTE.contains(&b.gegenstand_ort.as_str()) {
-            fehler.push(format!("{wo}: gegenstand_ort '{}' gibt es nicht. Erlaubt: {}", b.gegenstand_ort, GEGENSTAND_ORTE.join(", ")));
+            fehler.push(tf!("{wo}: gegenstand_ort '{}' gibt es nicht. Erlaubt: {}", b.gegenstand_ort, GEGENSTAND_ORTE.join(", ")));
         }
         if !b.mit_gegenstand.is_empty() && !MIT_GEGENSTAND.contains(&b.mit_gegenstand.as_str()) {
-            fehler.push(format!("{wo}: mit_gegenstand '{}' gibt es nicht. Erlaubt: {}", b.mit_gegenstand, MIT_GEGENSTAND.join(", ")));
+            fehler.push(tf!("{wo}: mit_gegenstand '{}' gibt es nicht. Erlaubt: {}", b.mit_gegenstand, MIT_GEGENSTAND.join(", ")));
         }
         for t in &b.tageszeiten {
             if !TAGESZEITEN.contains(&t.as_str()) {
-                fehler.push(format!("{wo}: Tageszeit '{t}' gibt es nicht. Erlaubt: {}", TAGESZEITEN.join(", ")));
+                fehler.push(tf!("{wo}: Tageszeit '{t}' gibt es nicht. Erlaubt: {}", TAGESZEITEN.join(", ")));
             }
         }
         for j in &b.jahreszeiten {
             if !JAHRESZEITEN.contains(&j.as_str()) {
-                fehler.push(format!("{wo}: Jahreszeit '{j}' gibt es nicht. Erlaubt: {}", JAHRESZEITEN.join(", ")));
+                fehler.push(tf!("{wo}: Jahreszeit '{j}' gibt es nicht. Erlaubt: {}", JAHRESZEITEN.join(", ")));
             }
         }
         for x in &b.wetter {
-            verweis(&d.wetter, x, &wo, "Wetter", fehler);
+            verweis(&d.wetter, x, &wo, t!("Wetter"), fehler);
         }
         if b.chance > 100 {
-            fehler.push(format!("{wo}: 'chance' ist in Prozent (0 bis 100)."));
+            fehler.push(tf!("{wo}: 'chance' ist in Prozent (0 bis 100)."));
         }
         if b.selbst.trim().is_empty() && b.selbst_ziel.trim().is_empty() && b.befehle.is_empty() && b.mit_gegenstand.is_empty() {
-            warn.push(format!("{wo}: Es gibt keinen Text 'selbst' – der Spieler sieht nicht, dass etwas passiert."));
+            warn.push(tf!("{wo}: Es gibt keinen Text 'selbst' – der Spieler sieht nicht, dass etwas passiert."));
         }
     }
     for q in d.quests.values() {
         let wo = format!("[{}] Quest '{}'", q.quelle, q.id);
         if !QUEST_ARTEN.contains(&q.art.as_str()) {
-            fehler.push(format!("{wo}: Art '{}' gibt es nicht. Erlaubt: aufgabe, quest", q.art));
+            fehler.push(tf!("{wo}: Art '{}' gibt es nicht. Erlaubt: aufgabe, quest", q.art));
         }
         match d.monster.get(&q.geber) {
-            Some(m) if !m.ist_npc => warn.push(format!("{wo}: Der Geber '{}' ist ein Monster, kein NPC.", q.geber)),
+            Some(m) if !m.ist_npc => warn.push(tf!("{wo}: Der Geber '{}' ist ein Monster, kein NPC.", q.geber)),
             Some(_) => {}
             None => verweis(&d.monster, &q.geber, &format!("{wo}, geber"), "NPC", fehler),
         }
@@ -2877,39 +2900,39 @@ fn pruefen(d: &mut Daten, fehler: &mut Vec<String>, warn: &mut Vec<String>) {
             verweis(&d.quests, v, &format!("{wo}, voraussetzungen"), "Quest", fehler);
         }
         if !q.gilde.is_empty() {
-            verweis(&d.gilden, &q.gilde, &wo, "Gilde", fehler);
+            verweis(&d.gilden, &q.gilde, &wo, t!("Gilde"), fehler);
         }
         if q.schritte.is_empty() {
-            warn.push(format!("{wo}: hat keine Schritte und ist sofort erledigt."));
+            warn.push(tf!("{wo}: hat keine Schritte und ist sofort erledigt."));
         }
         for (i, sch) in q.schritte.iter().enumerate() {
             let wo = format!("{wo}, Schritt {}", i + 1);
             match sch.art.as_str() {
                 "toeten" => verweis(&d.monster, &sch.ziel, &wo, "Monster", fehler),
                 "bringen" => {
-                    verweis(&d.gegenstaende, &sch.ziel, &wo, "Gegenstand", fehler);
+                    verweis(&d.gegenstaende, &sch.ziel, &wo, t!("Gegenstand"), fehler);
                     if !sch.an.is_empty() {
                         verweis(&d.monster, &sch.an, &format!("{wo}, an"), "NPC", fehler);
                     }
                 }
                 "besuchen" => raum_verweis(d, &sch.ziel, &wo, fehler),
                 "sprechen" => verweis(&d.monster, &sch.ziel, &wo, "NPC", fehler),
-                "befehl" => verweis(&d.eigene_befehle, &sch.ziel, &wo, "eigenen Befehl", fehler),
-                a => fehler.push(format!("{wo}: Art '{a}' gibt es nicht. Erlaubt: {}", SCHRITT_ARTEN.join(", "))),
+                "befehl" => verweis(&d.eigene_befehle, &sch.ziel, &wo, t!("eigenen Befehl"), fehler),
+                a => fehler.push(tf!("{wo}: Art '{a}' gibt es nicht. Erlaubt: {}", SCHRITT_ARTEN.join(", "))),
             }
             if sch.anzahl == 0 {
-                fehler.push(format!("{wo}: 'anzahl' muss mindestens 1 sein."));
+                fehler.push(tf!("{wo}: 'anzahl' muss mindestens 1 sein."));
             }
         }
         let b = &q.belohnung;
         for g in &b.gegenstaende {
-            verweis(&d.gegenstaende, g, &format!("{wo}, Belohnung"), "Gegenstand", fehler);
+            verweis(&d.gegenstaende, g, &format!("{wo}, Belohnung"), t!("Gegenstand"), fehler);
         }
         for f in b.fertigkeiten.keys() {
-            verweis(&d.fertigkeiten, f, &format!("{wo}, Belohnung"), "Fertigkeit", fehler);
+            verweis(&d.fertigkeiten, f, &format!("{wo}, Belohnung"), t!("Fertigkeit"), fehler);
         }
         for z in &b.zauber {
-            verweis(&d.zauber, z, &format!("{wo}, Belohnung"), "Zauber", fehler);
+            verweis(&d.zauber, z, &format!("{wo}, Belohnung"), t!("Zauber"), fehler);
         }
     }
 
@@ -2917,19 +2940,19 @@ fn pruefen(d: &mut Daten, fehler: &mut Vec<String>, warn: &mut Vec<String>) {
     {
         let g = &d.geld;
         if !crate::darstellung::GELD_ANZEIGEN.contains(&g.anzeige.as_str()) {
-            fehler.push(format!("welt.toml [geld]: anzeige '{}' gibt es nicht. Erlaubt: lang, kurz", g.anzeige));
+            fehler.push(tf!("welt.toml [geld]: anzeige '{}' gibt es nicht. Erlaubt: lang, kurz", g.anzeige));
         }
         if !g.einheiten.is_empty() {
             if !g.einheiten.iter().any(|e| e.wert == 1) {
-                fehler.push("welt.toml [geld]: Eine Einheit muss wert = 1 haben (die kleinste, z.B. Kupfer).".into());
+                fehler.push(t!("welt.toml [geld]: Eine Einheit muss wert = 1 haben (die kleinste, z.B. Kupfer).").into());
             }
             let mut werte: Vec<u64> = g.einheiten.iter().map(|e| e.wert).collect();
             werte.sort();
             if werte.windows(2).any(|w| w[0] == w[1]) || werte.contains(&0) {
-                fehler.push("welt.toml [geld]: Jede Einheit braucht einen eigenen wert größer als 0.".into());
+                fehler.push(t!("welt.toml [geld]: Jede Einheit braucht einen eigenen wert größer als 0.").into());
             }
             if g.einheiten.iter().any(|e| e.name.trim().is_empty()) {
-                fehler.push("welt.toml [geld]: Jede Einheit braucht einen name.".into());
+                fehler.push(t!("welt.toml [geld]: Jede Einheit braucht einen name.").into());
             }
         }
         let ds = &d.darstellung;
@@ -2941,24 +2964,24 @@ fn pruefen(d: &mut Daten, fehler: &mut Vec<String>, warn: &mut Vec<String>) {
             ("inventar", &ds.inventar, crate::darstellung::INVENTAR_STILE),
         ] {
             if !erlaubt.contains(&wert.as_str()) {
-                fehler.push(format!("welt.toml [darstellung]: {feld} = '{wert}' gibt es nicht. Erlaubt: {}", erlaubt.join(", ")));
+                fehler.push(tf!("welt.toml [darstellung]: {feld} = '{wert}' gibt es nicht. Erlaubt: {}", erlaubt.join(", ")));
             }
         }
         for p in &ds.figur_plaetze {
             if !PLAETZE.contains(&p.platz.as_str()) {
-                fehler.push(format!("welt.toml [darstellung] figur_plaetze: Platz '{}' gibt es nicht. Bekannt: {}", p.platz, PLAETZE.join(", ")));
+                fehler.push(tf!("welt.toml [darstellung] figur_plaetze: Platz '{}' gibt es nicht. Bekannt: {}", p.platz, PLAETZE.join(", ")));
             }
             if !crate::darstellung::AUSRICHTUNGEN.contains(&p.ausrichtung.as_str()) {
-                fehler.push(format!("welt.toml [darstellung] figur_plaetze: ausrichtung '{}' – erlaubt: links, rechts", p.ausrichtung));
+                fehler.push(tf!("welt.toml [darstellung] figur_plaetze: ausrichtung '{}' – erlaubt: links, rechts", p.ausrichtung));
             }
         }
     }
 
     // --- welt.toml: Karte und Start ---
     if !d.welt.karten_fertigkeit.is_empty() {
-        verweis(&d.fertigkeiten, &d.welt.karten_fertigkeit, "welt.toml (karten_fertigkeit)", "Fertigkeit", fehler);
+        verweis(&d.fertigkeiten, &d.welt.karten_fertigkeit, "welt.toml (karten_fertigkeit)", t!("Fertigkeit"), fehler);
         if d.welt.karten_fertigkeit_stufen == 0 {
-            fehler.push("welt.toml: 'karten_fertigkeit_stufen' muss mindestens 1 sein.".into());
+            fehler.push(t!("welt.toml: 'karten_fertigkeit_stufen' muss mindestens 1 sein.").into());
         }
     }
 }

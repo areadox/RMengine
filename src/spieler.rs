@@ -1,5 +1,6 @@
 //! Spielfiguren: Speichern, Laden und Passwörter.
 
+use sprache_makro::{t, tf};
 use rand::Rng;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -32,8 +33,8 @@ impl Rolle {
 
     pub fn name(self) -> &'static str {
         match self {
-            Rolle::Spieler => "Spieler",
-            Rolle::Baumeister => "Baumeister",
+            Rolle::Spieler => t!("Spieler"),
+            Rolle::Baumeister => t!("Baumeister"),
             Rolle::Admin => "Admin",
         }
     }
@@ -42,7 +43,7 @@ impl Rolle {
     pub fn marke(self) -> &'static str {
         match self {
             Rolle::Spieler => "",
-            Rolle::Baumeister => " {hellgelb}[Baumeister]{/}",
+            Rolle::Baumeister => t!(" {hellgelb}[Baumeister]{/}"),
             Rolle::Admin => " {hellrot}[Admin]{/}",
         }
     }
@@ -267,10 +268,10 @@ pub fn name_pruefen(name: &str) -> Result<String, String> {
     let name = name.trim();
     let laenge = name.chars().count();
     if !(3..=16).contains(&laenge) {
-        return Err("Der Name muss 3 bis 16 Buchstaben lang sein.".into());
+        return Err(t!("Der Name muss 3 bis 16 Buchstaben lang sein.").into());
     }
     if !name.chars().all(|c| c.is_alphabetic()) {
-        return Err("Der Name darf nur Buchstaben enthalten.".into());
+        return Err(t!("Der Name darf nur Buchstaben enthalten.").into());
     }
     let klein = name.to_lowercase();
     Ok(crate::text::gross(&klein))
@@ -286,8 +287,8 @@ pub fn existiert(verzeichnis: &Path, name: &str) -> bool {
 
 pub fn laden(verzeichnis: &Path, name: &str) -> Result<SpielerDaten, String> {
     let pfad = datei(verzeichnis, name);
-    let inhalt = fs::read_to_string(&pfad).map_err(|e| format!("Kann {} nicht lesen: {e}", pfad.display()))?;
-    toml::from_str(&inhalt).map_err(|e| format!("Spielerdatei {} ist beschädigt: {e}", pfad.display()))
+    let inhalt = fs::read_to_string(&pfad).map_err(|e| tf!("Kann {} nicht lesen: {e}", pfad.display()))?;
+    toml::from_str(&inhalt).map_err(|e| tf!("Spielerdatei {} ist beschädigt: {e}", pfad.display()))
 }
 
 pub fn speichern(verzeichnis: &Path, sp: &SpielerDaten) -> Result<(), String> {

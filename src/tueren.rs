@@ -4,6 +4,7 @@
 //! auch für den Rückweg. Ihr Zustand liegt in `Welt::tuer_zustand` und wird beim
 //! Auffüllen der Welt auf den Anfang zurückgesetzt.
 
+use sprache_makro::{t, tf};
 use crate::daten::{Richtung, TuerDef};
 use crate::text::{gross, normalisieren};
 use crate::welt::Welt;
@@ -11,20 +12,20 @@ use crate::welt::Welt;
 /// "Sie", "Er" oder "Es" – passend zum Artikel im Namen der Tür
 fn pronomen(t: &TuerDef) -> &'static str {
     match t.name.split_whitespace().next().map(|a| a.to_lowercase()).as_deref() {
-        Some("der" | "ein") => "Er",
-        Some("das") => "Es",
-        _ => "Sie",
+        Some("der" | "ein") => t!("Er"),
+        Some("das") => t!("Es"),
+        _ => t!("Sie"),
     }
 }
 
 /// Die Tür, die der Spieler meint: Richtung, Name oder "tuer" (wenn es nur eine gibt)
 pub fn finden(w: &Welt, raum: &str, such: &str) -> Option<Richtung> {
-    let such = such.split(" mit ").next().unwrap_or("").trim();
+    let such = such.split(" mit ").next().unwrap_or("").split(" with ").next().unwrap_or("").trim();
     let tueren: Vec<Richtung> = w.sichtbare_ausgaenge(raum).keys().copied().filter(|r| w.tuer(raum, *r).is_some()).collect();
     if tueren.is_empty() {
         return None;
     }
-    let woerter: Vec<String> = such.split_whitespace().map(normalisieren).filter(|w| !matches!(w.as_str(), "die" | "den" | "das" | "der")).collect();
+    let woerter: Vec<String> = such.split_whitespace().map(normalisieren).filter(|w| !matches!(w.as_str(), "die" | "den" | "das" | "der" | "the")).collect();
     // Eine Richtung genannt? ("oeffne tuer norden", "oeffne nord")
     if let Some(r) = woerter.iter().find_map(|w| Richtung::aus_text(w)) {
         return tueren.contains(&r).then_some(r);
@@ -34,7 +35,7 @@ pub fn finden(w: &Welt, raum: &str, such: &str) -> Option<Richtung> {
     }
     tueren.into_iter().find(|r| {
         let Some((_, t, _, _)) = w.tuer(raum, *r) else { return false };
-        let mut namen: Vec<String> = vec!["tuer".into(), "tor".into(), "pforte".into()];
+        let mut namen: Vec<String> = vec!["tuer".into(), "tor".into(), "pforte".into(), "door".into(), "gate".into()];
         namen.extend(t.woerter.iter().map(|x| normalisieren(x)));
         namen.extend(t.name.split_whitespace().skip(1).map(normalisieren));
         woerter.iter().all(|w| namen.contains(w))
@@ -74,9 +75,9 @@ pub fn befehl(w: &mut Welt, sid: u64, was: &str, rest: &str) {
     let raum = w.spieler[&sid].sp.raum.clone();
     let Some(richt) = finden(w, &raum, rest) else {
         let t = if w.sichtbare_ausgaenge(&raum).keys().any(|r| w.tuer(&raum, *r).is_some()) {
-            "Welche Tür meinst du? (z.B. mit der Richtung: oeffne tuer norden)"
+            t!("Welche Tür meinst du? (z.B. mit der Richtung: oeffne tuer norden)")
         } else {
-            "Hier gibt es keine Tür."
+            t!("Hier gibt es keine Tür.")
         };
         w.sende(sid, t);
         return;
@@ -92,62 +93,62 @@ pub fn befehl(w: &mut Welt, sid: u64, was: &str, rest: &str) {
     match was {
         "oeffnen" => {
             if !zu {
-                w.sende(sid, &format!("{er} ist schon offen."));
+                w.sende(sid, &tf!("{er} ist schon offen."));
                 return;
             }
             if verschlossen {
                 if !hat_schluessel(w, sid, &t) {
-                    w.sende(sid, &format!("{} ist verschlossen.", gross(&tuer)));
+                    w.sende(sid, &tf!("{} ist verschlossen.", gross(&tuer)));
                     return;
                 }
                 let s = w.d.gegenstand_dativ(&t.schluessel);
-                w.sende(sid, &format!("Du schließt {tuer} mit {s} auf."));
+                w.sende(sid, &tf!("Du schließt {tuer} mit {s} auf."));
             }
             setzen(w, &raum, richt, false, false);
-            w.sende(sid, &format!("Du öffnest {tuer}."));
-            melden(w, sid, &raum, richt, &format!("{name} öffnet {tuer}."), &format!("{} wird von der anderen Seite geöffnet.", gross(&tuer)));
+            w.sende(sid, &tf!("Du öffnest {tuer}."));
+            melden(w, sid, &raum, richt, &tf!("{name} öffnet {tuer}."), &tf!("{} wird von der anderen Seite geöffnet.", gross(&tuer)));
         }
         "schliessen" => {
             if zu {
-                w.sende(sid, &format!("{er} ist schon geschlossen."));
+                w.sende(sid, &tf!("{er} ist schon geschlossen."));
                 return;
             }
             setzen(w, &raum, richt, true, false);
-            w.sende(sid, &format!("Du schließt {tuer}."));
-            melden(w, sid, &raum, richt, &format!("{name} schließt {tuer}."), &format!("{} wird von der anderen Seite geschlossen.", gross(&tuer)));
+            w.sende(sid, &tf!("Du schließt {tuer}."));
+            melden(w, sid, &raum, richt, &tf!("{name} schließt {tuer}."), &tf!("{} wird von der anderen Seite geschlossen.", gross(&tuer)));
         }
         "aufschliessen" | "abschliessen" => {
             let auf = was == "aufschliessen";
             if t.schluessel.is_empty() {
-                w.sende(sid, &format!("{} hat kein Schloss.", gross(&tuer)));
+                w.sende(sid, &tf!("{} hat kein Schloss.", gross(&tuer)));
                 return;
             }
             if auf && !verschlossen {
-                w.sende(sid, &format!("{er} ist gar nicht verschlossen."));
+                w.sende(sid, &tf!("{er} ist gar nicht verschlossen."));
                 return;
             }
             if !auf && verschlossen {
-                w.sende(sid, &format!("{er} ist schon verschlossen."));
+                w.sende(sid, &tf!("{er} ist schon verschlossen."));
                 return;
             }
             if !auf && !zu {
                 let ihn = match er {
                     "Er" => "ihn",
                     "Es" => "es",
-                    _ => "sie",
+                    _ => t!("sie"),
                 };
-                w.sende(sid, &format!("{er} ist offen – du musst {ihn} erst schließen."));
+                w.sende(sid, &tf!("{er} ist offen – du musst {ihn} erst schließen."));
                 return;
             }
             if !hat_schluessel(w, sid, &t) {
-                w.sende(sid, "Du hast keinen passenden Schlüssel.");
+                w.sende(sid, t!("Du hast keinen passenden Schlüssel."));
                 return;
             }
             let s = w.d.gegenstand_dativ(&t.schluessel);
             setzen(w, &raum, richt, zu, !auf);
-            let wie = if auf { "auf" } else { "ab" };
-            w.sende(sid, &format!("Du schließt {tuer} mit {s} {wie}."));
-            melden(w, sid, &raum, richt, &format!("{name} schließt {tuer} {wie}."), "Auf der anderen Seite dreht sich ein Schlüssel im Schloss.");
+            let wie = if auf { t!("auf") } else { t!("ab") };
+            w.sende(sid, &tf!("Du schließt {tuer} mit {s} {wie}."));
+            melden(w, sid, &raum, richt, &tf!("{name} schließt {tuer} {wie}."), t!("Auf der anderen Seite dreht sich ein Schlüssel im Schloss."));
         }
         _ => {}
     }
@@ -159,7 +160,7 @@ pub fn ansehen(w: &Welt, sid: u64, such: &str) -> bool {
     let woerter: Vec<String> = such.split_whitespace().map(normalisieren).collect();
     // Nur, wenn wirklich eine Tür gemeint ist (nicht "schau norden")
     let gemeint = woerter.iter().any(|x| {
-        matches!(x.as_str(), "tuer" | "tor" | "pforte")
+        matches!(x.as_str(), "tuer" | "tor" | "pforte" | "door" | "gate")
             || w.sichtbare_ausgaenge(raum).keys().any(|r| {
                 w.tuer(raum, *r).is_some_and(|(_, t, _, _)| {
                     t.woerter.iter().any(|y| normalisieren(y) == *x) || t.name.split_whitespace().skip(1).any(|y| normalisieren(y) == *x)
@@ -171,13 +172,13 @@ pub fn ansehen(w: &Welt, sid: u64, such: &str) -> bool {
     }
     let Some(richt) = finden(w, raum, such) else { return false };
     let Some((_, t, zu, verschlossen)) = w.tuer(raum, richt) else { return false };
-    let mut text = if t.beschreibung.is_empty() { format!("{} führt nach {}.", gross(&t.name), richt.anzeige()) } else { t.beschreibung.clone() };
+    let mut text = if t.beschreibung.is_empty() { tf!("{} führt nach {}.", gross(&t.name), richt.anzeige()) } else { t.beschreibung.clone() };
     let zustand = match (zu, verschlossen) {
-        (false, _) => "offen",
-        (true, false) => "geschlossen",
-        (true, true) => "verschlossen",
+        (false, _) => t!("offen"),
+        (true, false) => t!("geschlossen"),
+        (true, true) => t!("verschlossen"),
     };
-    text.push_str(&format!("\n{} ist {zustand}.", pronomen(t)));
+    text.push_str(&tf!("\n{} ist {zustand}.", pronomen(t)));
     w.sende(sid, &crate::text::umbrechen(&text, w.spieler[&sid].breite()));
     true
 }

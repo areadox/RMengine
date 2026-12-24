@@ -18,6 +18,8 @@ mod inhalte;
 mod kontext;
 mod schema;
 mod skripte;
+#[path = "../../src/sprache.rs"]
+mod sprache;
 #[allow(dead_code)]
 #[path = "../../src/darstellung.rs"]
 mod darstellung;
@@ -34,10 +36,11 @@ mod neue_welt;
 
 fn main() -> eframe::Result {
     update::aufraeumen();
+    sprache::setzen(&weltliste::Weltliste::laden().sprache);
     let ordner = std::env::args().nth(1).map(std::path::PathBuf::from);
     let optionen = eframe::NativeOptions {
         viewport: eframe::egui::ViewportBuilder::default()
-            .with_title("RMengine – Welteditor")
+            .with_title(sprache_makro::t!("RMengine – Welteditor"))
             .with_inner_size([1400.0, 850.0])
             .with_min_inner_size([800.0, 500.0]),
         ..Default::default()

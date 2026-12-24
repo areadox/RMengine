@@ -9,6 +9,7 @@
 //! Was Gilden und Berufe genau können, baut man mit Lehrmeistern (`lehrt`),
 //! Zaubern/Techniken mit `gilde = "..."` und Aufgaben (`gilde` bei Quests) aus.
 
+use sprache_makro::{t, tf};
 use crate::daten::{Daten, GemeinschaftDef};
 use crate::handel::betrag;
 use crate::spieler::SpielerDaten;
@@ -78,18 +79,18 @@ fn rasse_setzen(sp: &mut SpielerDaten, r: &GemeinschaftDef) {
 
 /// Text für die Rassenwahl beim Einloggen.
 pub fn rassen_auswahl(d: &Daten) -> String {
-    let mut t = String::from("\n{fett}Wähle die Rasse deiner Figur:{/}\n");
+    let mut t = String::from(t!("\n{fett}Wähle die Rasse deiner Figur:{/}\n"));
     for (i, r) in waehlbare_rassen(d).into_iter().enumerate() {
         t.push_str(&format!("  {{gelb}}{:>2}. {:<12}{{/}} {}\n", i + 1, r.name, kurz(d, r)));
     }
-    t.push_str("Tippe die Nummer oder den Namen (oder 'info <nr|rasse>' für mehr): ");
+    t.push_str(t!("Tippe die Nummer oder den Namen (oder 'info <nr|rasse>' für mehr): "));
     t
 }
 
 /// "Stärke +2, Intelligenz -1, +10 LP"
 fn kurz(d: &Daten, g: &GemeinschaftDef) -> String {
     let mut v: Vec<String> = g.werte.iter().filter(|(_, w)| **w != 0).map(|(k, w)| format!("{} {w:+}", d.anzeigename(k))).collect();
-    for (n, w) in [("max. LP", g.lebenspunkte), ("max. MP", g.mana), ("max. AP", g.ausdauer)] {
+    for (n, w) in [(t!("max. LP"), g.lebenspunkte), ("max. MP", g.mana), (t!("max. AP"), g.ausdauer)] {
         if w != 0 {
             v.push(format!("{n} {w:+}"));
         }
@@ -114,11 +115,11 @@ pub fn info(d: &Daten, g: &GemeinschaftDef) -> String {
             .iter()
             .map(|(id, st)| format!("{} {st}", d.fertigkeiten.get(id).map(|f| f.name.clone()).unwrap_or_else(|| id.clone())))
             .collect();
-        t.push_str(&format!("Fertigkeiten: {}\n", f.join(", ")));
+        t.push_str(&tf!("Fertigkeiten: {}\n", f.join(", ")));
     }
     if !g.zauber.is_empty() {
         let z: Vec<String> = g.zauber.iter().map(|id| d.zauber.get(id).map(|z| z.name.clone()).unwrap_or_else(|| id.clone())).collect();
-        t.push_str(&format!("Zauber und Techniken: {}\n", z.join(", ")));
+        t.push_str(&tf!("Zauber und Techniken: {}\n", z.join(", ")));
     }
     t
 }
@@ -126,30 +127,30 @@ pub fn info(d: &Daten, g: &GemeinschaftDef) -> String {
 /// Befehl "rasse [name]"
 pub fn rasse(w: &mut Welt, sid: u64, rest: &str) {
     if w.d.rassen.is_empty() {
-        w.sende(sid, "In dieser Welt gibt es keine verschiedenen Rassen.");
+        w.sende(sid, t!("In dieser Welt gibt es keine verschiedenen Rassen."));
         return;
     }
     let hat = w.spieler[&sid].sp.rasse.clone();
     if let Some(r) = w.d.rassen.get(&hat) {
-        let t = format!("Deine Rasse:\n{}", info(&w.d, r));
+        let t = tf!("Deine Rasse:\n{}", info(&w.d, r));
         w.sende(sid, t.trim_end());
         return;
     }
     // Ältere Figuren ohne Rasse dürfen einmal wählen
     if rest.is_empty() {
-        let t = rassen_auswahl(&w.d).replace("Tippe die Nummer oder den Namen (oder 'info <nr|rasse>' für mehr): ", "Wählen mit: rasse <nr|name>");
+        let t = rassen_auswahl(&w.d).replace(t!("Tippe die Nummer oder den Namen (oder 'info <nr|rasse>' für mehr): "), t!("Wählen mit: rasse <nr|name>"));
         w.sende(sid, t.trim());
         return;
     }
     let Some(r) = rasse_finden(&w.d, rest).cloned() else {
-        w.sende(sid, "Diese Rasse gibt es nicht. Tippe 'rasse' für die Liste.");
+        w.sende(sid, t!("Diese Rasse gibt es nicht. Tippe 'rasse' für die Liste."));
         return;
     };
     let s = w.spieler.get_mut(&sid).expect("Spieler");
     rasse_setzen(&mut s.sp, &r);
     let sp = s.sp.clone();
     w.speichern(&sp);
-    w.sende(sid, &format!("{{hellgruen}}Deine Rasse: {}.{{/}}", r.name));
+    w.sende(sid, &tf!("{{hellgruen}}Deine Rasse: {}.{{/}}", r.name));
 }
 
 /// NPCs im Raum, bei denen man einer Gilde oder einem Beruf beitreten kann.
@@ -173,7 +174,7 @@ fn aufnehmende(w: &Welt, sid: u64) -> Vec<(String, bool, String)> {
 pub fn beitreten(w: &mut Welt, sid: u64, rest: &str) {
     let moeglich = aufnehmende(w, sid);
     if moeglich.is_empty() {
-        w.sende(sid, "Hier kannst du keiner Gilde und keinem Beruf beitreten.");
+        w.sende(sid, t!("Hier kannst du keiner Gilde und keinem Beruf beitreten."));
         return;
     }
     let such = normalisieren(rest);
@@ -185,49 +186,49 @@ pub fn beitreten(w: &mut Welt, sid: u64, rest: &str) {
         }),
     };
     let Some((id, ist_gilde, npc)) = gewaehlt.cloned() else {
-        w.sende(sid, "Dem kannst du hier nicht beitreten.");
+        w.sende(sid, t!("Dem kannst du hier nicht beitreten."));
         return;
     };
     if such.is_empty() && moeglich.len() > 1 {
-        let mut t = String::from("Wem willst du beitreten?\n");
+        let mut t = String::from(t!("Wem willst du beitreten?\n"));
         for (i, (id, gilde, _)) in moeglich.iter().enumerate() {
             let g = if *gilde { w.d.gilden.get(id) } else { w.d.berufe.get(id) };
             if let Some(g) = g {
-                let art = if *gilde { "Gilde" } else { "Beruf" };
+                let art = if *gilde { t!("Gilde") } else { t!("Beruf") };
                 t.push_str(&format!("  {{gelb}}{:>2}.{{/}} {} {{grau}}({art}){{/}}\n", i + 1, g.name));
             }
         }
-        t.push_str("Tippe: beitreten <nr>");
+        t.push_str(t!("Tippe: beitreten <nr>"));
         w.sende(sid, &t);
         return;
     }
     let Some(g) = (if ist_gilde { w.d.gilden.get(&id) } else { w.d.berufe.get(&id) }).cloned() else { return };
     let sp = &w.spieler[&sid].sp;
     let npc = gross(&npc);
-    let antwort = |t: &str| format!("{{hellcyan}}{npc} sagt: „{t}“{{/}}");
+    let antwort = |t: &str| tf!("{{hellcyan}}{npc} sagt: „{t}“{{/}}");
     if ist_gilde && sp.gilde == g.id || !ist_gilde && sp.berufe.contains(&g.id) {
-        w.sende(sid, &antwort("Du gehörst doch schon zu uns!"));
+        w.sende(sid, &antwort(t!("Du gehörst doch schon zu uns!")));
         return;
     }
     if ist_gilde && !sp.gilde.is_empty() {
         let alt = w.d.gilden.get(&sp.gilde).map(|g| g.name.clone()).unwrap_or_default();
-        w.sende(sid, &antwort(&format!("Du bist schon bei „{alt}“. Tritt dort erst aus (austreten gilde).")));
+        w.sende(sid, &antwort(&tf!("Du bist schon bei „{alt}“. Tritt dort erst aus (austreten gilde).")));
         return;
     }
     if !ist_gilde && sp.berufe.len() as u32 >= w.d.welt.max_berufe {
-        w.sende(sid, &antwort(&format!("Du hast schon {} Berufe – mehr schafft niemand.", sp.berufe.len())));
+        w.sende(sid, &antwort(&tf!("Du hast schon {} Berufe – mehr schafft niemand.", sp.berufe.len())));
         return;
     }
     if sp.stufe < g.aufnahme_stufe {
-        w.sende(sid, &antwort(&format!("Komm wieder, wenn du Stufe {} erreicht hast.", g.aufnahme_stufe)));
+        w.sende(sid, &antwort(&tf!("Komm wieder, wenn du Stufe {} erreicht hast.", g.aufnahme_stufe)));
         return;
     }
     if !g.rassen.is_empty() && !g.rassen.contains(&sp.rasse) {
-        w.sende(sid, &antwort("Deinesgleichen nehmen wir nicht auf."));
+        w.sende(sid, &antwort(t!("Deinesgleichen nehmen wir nicht auf.")));
         return;
     }
     if sp.geld < g.preis {
-        w.sende(sid, &antwort(&format!("Die Aufnahme kostet {}.", betrag(w, g.preis))));
+        w.sende(sid, &antwort(&tf!("Die Aufnahme kostet {}.", betrag(w, g.preis))));
         return;
     }
     let s = w.spieler.get_mut(&sid).expect("Spieler");
@@ -244,10 +245,10 @@ pub fn beitreten(w: &mut Welt, sid: u64, rest: &str) {
     let (name, raum) = (s.sp.name.clone(), s.sp.raum.clone());
     let sp = s.sp.clone();
     w.speichern(&sp);
-    let text = if g.aufnahme_text.is_empty() { format!("Willkommen bei „{}“!", g.name) } else { g.aufnahme_text.clone() };
+    let text = if g.aufnahme_text.is_empty() { tf!("Willkommen bei „{}“!", g.name) } else { g.aufnahme_text.clone() };
     w.sende(sid, &antwort(&text));
-    w.sende(sid, &format!("{{hellgruen}}Du gehörst jetzt zu: {}.{{/}}", g.name));
-    w.sende_raum(&raum, &format!("{name} wird bei „{}“ aufgenommen.", g.name), &[sid]);
+    w.sende(sid, &tf!("{{hellgruen}}Du gehörst jetzt zu: {}.{{/}}", g.name));
+    w.sende_raum(&raum, &tf!("{name} wird bei „{}“ aufgenommen.", g.name), &[sid]);
 }
 
 /// Befehl "austreten gilde|<beruf>"
@@ -265,7 +266,7 @@ pub fn austreten(w: &mut Welt, sid: u64, rest: &str) {
         match liste.get(n) {
             Some(e) => e.clone(),
             None => {
-                w.sende(sid, "Diese Nummer gibt es nicht.");
+                w.sende(sid, t!("Diese Nummer gibt es nicht."));
                 return;
             }
         }
@@ -279,18 +280,18 @@ pub fn austreten(w: &mut Welt, sid: u64, rest: &str) {
         (b.clone(), false)
     } else {
         if liste.is_empty() {
-            w.sende(sid, "Du bist in keiner Gilde und hast keinen Beruf.");
+            w.sende(sid, t!("Du bist in keiner Gilde und hast keinen Beruf."));
             return;
         }
-        let mut t = String::from("Woraus willst du austreten?\n");
+        let mut t = String::from(t!("Woraus willst du austreten?\n"));
         for (i, (id, ist_gilde)) in liste.iter().enumerate() {
             let g = if *ist_gilde { w.d.gilden.get(id) } else { w.d.berufe.get(id) };
             if let Some(g) = g {
-                let art = if *ist_gilde { "Gilde" } else { "Beruf" };
+                let art = if *ist_gilde { t!("Gilde") } else { t!("Beruf") };
                 t.push_str(&format!("  {{gelb}}{:>2}.{{/}} {} {{grau}}({art}){{/}}\n", i + 1, g.name));
             }
         }
-        t.push_str("Tippe: austreten <nr>");
+        t.push_str(t!("Tippe: austreten <nr>"));
         w.sende(sid, &t);
         return;
     };
@@ -307,7 +308,7 @@ pub fn austreten(w: &mut Welt, sid: u64, rest: &str) {
     vorteile(&mut s.sp, &g, -1);
     let sp = s.sp.clone();
     w.speichern(&sp);
-    w.sende(sid, &format!("Du gehörst nicht mehr zu: {}.", g.name));
+    w.sende(sid, &tf!("Du gehörst nicht mehr zu: {}.", g.name));
 }
 
 /// Befehl "gilde": eigene Gilde und wer von ihr gerade da ist.
@@ -316,15 +317,15 @@ pub fn gilde(w: &Welt, sid: u64) {
     let Some(g) = w.d.gilden.get(&sp.gilde) else {
         let anzahl = w.d.gilden.len();
         if anzahl == 0 {
-            w.sende(sid, "In dieser Welt gibt es keine Gilden.");
+            w.sende(sid, t!("In dieser Welt gibt es keine Gilden."));
         } else {
             let namen: Vec<String> = w.d.gilden.values().map(|g| g.name.clone()).collect();
-            w.sende(sid, &format!("Du bist in keiner Gilde. Es gibt: {}.", namen.join(", ")));
+            w.sende(sid, &tf!("Du bist in keiner Gilde. Es gibt: {}.", namen.join(", ")));
         }
         return;
     };
     let mitglieder: Vec<String> = w.spieler.values().filter(|s| s.sp.gilde == g.id).map(|s| s.sp.name.clone()).collect();
-    let t = format!("{}Mitglieder in der Welt: {}", info(&w.d, g), mitglieder.join(", "));
+    let t = tf!("{}Mitglieder in der Welt: {}", info(&w.d, g), mitglieder.join(", "));
     w.sende(sid, &t);
 }
 
@@ -334,9 +335,9 @@ pub fn berufe(w: &Welt, sid: u64) {
     if sp.berufe.is_empty() {
         let namen: Vec<String> = w.d.berufe.values().map(|g| g.name.clone()).collect();
         if namen.is_empty() {
-            w.sende(sid, "In dieser Welt gibt es keine Berufe.");
+            w.sende(sid, t!("In dieser Welt gibt es keine Berufe."));
         } else {
-            w.sende(sid, &format!("Du hast noch keinen Beruf. Es gibt: {}.", namen.join(", ")));
+            w.sende(sid, &tf!("Du hast noch keinen Beruf. Es gibt: {}.", namen.join(", ")));
         }
         return;
     }

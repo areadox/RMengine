@@ -1,6 +1,7 @@
 //! Körperteile ([[koerper]] in daten/koerper/): Hände zum Halten, Teile zum
 //! Angreifen (Maul, Pfoten) und zum Ansehen mit Details.
 
+use sprache_makro::{t, tf};
 use crate::beschreibung::Detail;
 use crate::daten::{GegenstandDef, KoerperDef, MonsterDef};
 use crate::text::aufzaehlen;
@@ -34,7 +35,7 @@ pub fn haende_pruefen(w: &Welt, sid: u64, neu: &GegenstandDef) -> Result<(), Str
     let haende: Vec<&str> = k.teile.iter().filter(|t| t.halten).map(|t| t.name.as_str()).collect();
     let gesamt = haende.len() as u32;
     if noetig > gesamt {
-        return Err(format!("Dafür brauchst du {noetig} Hände – du hast nur {gesamt}."));
+        return Err(tf!("Dafür brauchst du {noetig} Hände – du hast nur {gesamt}."));
     }
     let sp = &w.spieler[&sid].sp;
     let gehalten: Vec<(&String, u32)> = sp
@@ -46,8 +47,8 @@ pub fn haende_pruefen(w: &Welt, sid: u64, neu: &GegenstandDef) -> Result<(), Str
     let belegt: u32 = gehalten.iter().map(|(_, n)| n).sum();
     if belegt + noetig > gesamt {
         let namen: Vec<String> = gehalten.iter().map(|(id, _)| w.d.gegenstand_akk(id)).collect();
-        let hand = if noetig == 1 { "keine Hand mehr" } else { "nicht genug Hände" };
-        return Err(format!("Dafür hast du {hand} frei – du hältst schon {}.", aufzaehlen(&namen)));
+        let hand = if noetig == 1 { t!("keine Hand mehr") } else { t!("nicht genug Hände") };
+        return Err(tf!("Dafür hast du {hand} frei – du hältst schon {}.", aufzaehlen(&namen)));
     }
     Ok(())
 }
@@ -62,7 +63,7 @@ pub fn platz_pruefen(w: &Welt, sid: u64, g: &GegenstandDef) -> Result<(), String
     if k.teile.iter().any(|t| t.plaetze.contains(&g.platz)) {
         Ok(())
     } else {
-        Err(format!("{} passt nicht an deinen Körper.", crate::text::gross(&w.d.gegenstand_name(&g.id))))
+        Err(tf!("{} passt nicht an deinen Körper.", crate::text::gross(&w.d.gegenstand_name(&g.id))))
     }
 }
 
@@ -84,7 +85,7 @@ pub fn spieler_angriff(w: &Welt, sid: u64, ziel_akk: &str, ziel_dativ: &str) -> 
             format!("{a} {ziel_akk}")
         }
     };
-    let er = if t.angriff.trim().is_empty() { format!("greift {ziel_akk} an") } else { fuellen(&t.angriff) };
+    let er = if t.angriff.trim().is_empty() { tf!("greift {ziel_akk} an") } else { fuellen(&t.angriff) };
     Some((fuellen(&t.angriff_du), er, t.schaden))
 }
 
@@ -98,11 +99,11 @@ pub fn monster_angriff(w: &Welt, def: &MonsterDef, ziel_name: &str) -> Option<(S
     let a = t.angriff.trim();
     let (dich, andere) = if a.contains('{') {
         (
-            a.replace("{ziel_dativ}", "dir").replace("{ziel}", "dich"),
+            a.replace("{ziel_dativ}", t!("dir")).replace("{ziel}", t!("dich")),
             a.replace("{ziel_dativ}", ziel_name).replace("{ziel}", ziel_name),
         )
     } else {
-        (format!("{a} dich"), format!("{a} {ziel_name}"))
+        (format!("{a} {}", t!("dich")), format!("{a} {ziel_name}"))
     };
     Some((dich, andere, schaden))
 }

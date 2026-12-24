@@ -11,6 +11,7 @@
 //!
 //! Stil "linien": Jeder Raum ist ein Zeichen, verbunden mit - | / \
 
+use sprache_makro::{t, tf};
 use crate::daten::{Daten, RaumDef, Richtung};
 use crate::spieler::SpielerDaten;
 use crate::welt::Welt;
@@ -157,7 +158,7 @@ pub fn zeichnen(w: &Welt, sp: &SpielerDaten, radius: i32, mit_legende: bool) -> 
         if !kopf.is_empty() {
             kopf.push_str(", ");
         }
-        kopf.push_str(&format!("Ebene {}", hier.z));
+        kopf.push_str(&tf!("Ebene {}", hier.z));
     }
     if !kopf.is_empty() {
         aus.push_str(&format!("{{grau}}[{kopf}]{{/}}\n"));
@@ -171,20 +172,20 @@ pub fn zeichnen(w: &Welt, sp: &SpielerDaten, radius: i32, mit_legende: bool) -> 
     // Hinweis auf Treppen
     let mut ebenen = Vec::new();
     if hier.ausgaenge.contains_key(&Richtung::Hoch) {
-        ebenen.push("nach oben");
+        ebenen.push(t!("nach oben"));
     }
     if hier.ausgaenge.contains_key(&Richtung::Runter) {
-        ebenen.push("nach unten");
+        ebenen.push(t!("nach unten"));
     }
     if hier.ausgaenge.contains_key(&Richtung::Raus) {
-        ebenen.push("hinaus");
+        ebenen.push(t!("hinaus"));
     }
     if !ebenen.is_empty() {
-        aus.push_str(&format!("  {{grau}}(Hier geht es auch {}.){{/}}\n", ebenen.join(" und ")));
+        aus.push_str(&tf!("  {{grau}}(Hier geht es auch {}.){{/}}\n", ebenen.join(t!(" und "))));
     }
 
     if mit_legende {
-        let mut teile = vec!["{hellgelb}@{/} du".to_string(), "{hellmagenta}*{/} andere Spieler".to_string()];
+        let mut teile = vec![t!("{hellgelb}@{/} du").to_string(), t!("{hellmagenta}*{/} andere Spieler").to_string()];
         for g in gelaende_gesehen {
             if let Some(gd) = d.gelaende.get(&g) {
                 let name = if gd.name.is_empty() { g.clone() } else { gd.name.clone() };
@@ -311,23 +312,23 @@ fn zeichnen_kasten(w: &Welt, sp: &SpielerDaten, radius: i32, mit_legende: bool) 
             if !kopf.is_empty() {
                 kopf.push_str(", ");
             }
-            kopf.push_str(&format!("Ebene {}", hier.z));
+            kopf.push_str(&tf!("Ebene {}", hier.z));
         }
         aus.push_str(&format!("{{grau}}[{kopf}]{{/}}\n"));
     }
     aus.push_str(&rahmen(&gitter));
 
     let mut ebenen = Vec::new();
-    for (ri, t) in [(Richtung::Hoch, "nach oben"), (Richtung::Runter, "nach unten"), (Richtung::Raus, "hinaus")] {
+    for (ri, t) in [(Richtung::Hoch, t!("nach oben")), (Richtung::Runter, t!("nach unten")), (Richtung::Raus, t!("hinaus"))] {
         if hier.ausgaenge.contains_key(&ri) {
             ebenen.push(t);
         }
     }
     if !ebenen.is_empty() {
-        aus.push_str(&format!("{{grau}}(Hier geht es auch {}.){{/}}\n", ebenen.join(" und ")));
+        aus.push_str(&tf!("{{grau}}(Hier geht es auch {}.){{/}}\n", ebenen.join(t!(" und "))));
     }
     if mit_legende {
-        let mut teile = vec!["{hellgelb}X{/} du".to_string(), "{hellmagenta}@{/} andere".to_string()];
+        let mut teile = vec![t!("{hellgelb}X{/} du").to_string(), t!("{hellmagenta}@{/} andere").to_string()];
         let mut klammern_gesehen = BTreeSet::new();
         for g in d.gelaende.values() {
             if g.klammern.chars().count() == 2 && klammern_gesehen.insert(g.klammern.clone()) {

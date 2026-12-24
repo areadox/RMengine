@@ -5,6 +5,7 @@
 //! Lebenspunkte (sterben kann man daran nicht). Essen (Typ nahrung) und
 //! Getränke (Typ getraenk) füllen auf – eigenschaften: essen = 30, trinken = 40.
 
+use sprache_makro::{t, tf};
 use crate::daten::GegenstandDef;
 use crate::welt::Welt;
 
@@ -56,20 +57,20 @@ pub fn takt(w: &mut Welt, minute_um: bool) {
         let (h1, d1) = (stufe(sp.essen, e.hungrig_ab), stufe(sp.trinken, e.durstig_ab));
         let mut t = Vec::new();
         if h1 > h0 {
-            t.push(if h1 == 1 { "{gelb}Dein Magen knurrt – du bist hungrig.{/}" } else { "{hellrot}Du bist am Verhungern! Iss etwas.{/}" });
+            t.push(if h1 == 1 { t!("{gelb}Dein Magen knurrt – du bist hungrig.{/}") } else { t!("{hellrot}Du bist am Verhungern! Iss etwas.{/}") });
         }
         if d1 > d0 {
-            t.push(if d1 == 1 { "{gelb}Dein Mund wird trocken – du hast Durst.{/}" } else { "{hellrot}Du verdurstest! Trink etwas.{/}" });
+            t.push(if d1 == 1 { t!("{gelb}Dein Mund wird trocken – du hast Durst.{/}") } else { t!("{hellrot}Du verdurstest! Trink etwas.{/}") });
         }
         if minute_um && (h1 == 2 || d1 == 2) && e.schaden_pro_minute > 0 && sp.lebenspunkte > 1 {
             let vorher = sp.lebenspunkte;
             sp.lebenspunkte = (sp.lebenspunkte - e.schaden_pro_minute).max(1);
             let was = match (h1 == 2, d1 == 2) {
-                (true, true) => "Hunger und Durst zehren",
-                (true, false) => "Der Hunger zehrt",
-                _ => "Der Durst zehrt",
+                (true, true) => t!("Hunger und Durst zehren"),
+                (true, false) => t!("Der Hunger zehrt"),
+                _ => t!("Der Durst zehrt"),
             };
-            let msg = format!("{{rot}}{was} an deinen Kräften. (-{} LP){{/}}", vorher - sp.lebenspunkte);
+            let msg = tf!("{{rot}}{was} an deinen Kräften. (-{} LP){{/}}", vorher - sp.lebenspunkte);
             s.sende(&msg);
         }
         for m in t {
@@ -87,15 +88,15 @@ pub fn zustand(w: &Welt, sp: &crate::spieler::SpielerDaten) -> Option<(String, S
     let essen = if sp.essen < 0.0 { e.max_essen as f64 } else { sp.essen };
     let trinken = if sp.trinken < 0.0 { e.max_trinken as f64 } else { sp.trinken };
     let h = match stufe(essen, e.hungrig_ab) {
-        0 if essen >= e.max_essen as f64 * 0.8 => "satt",
-        0 => "nicht hungrig",
-        1 => "hungrig",
-        _ => "am Verhungern",
+        0 if essen >= e.max_essen as f64 * 0.8 => t!("satt"),
+        0 => t!("nicht hungrig"),
+        1 => t!("hungrig"),
+        _ => t!("am Verhungern"),
     };
     let d = match stufe(trinken, e.durstig_ab) {
-        0 => "kein Durst",
-        1 => "durstig",
-        _ => "am Verdursten",
+        0 => t!("kein Durst"),
+        1 => t!("durstig"),
+        _ => t!("am Verdursten"),
     };
     Some((h.to_string(), d.to_string()))
 }
@@ -124,12 +125,12 @@ pub fn auffuellen(w: &mut Welt, sid: u64, essen: i32, trinken: i32) -> Vec<Strin
     if essen != 0 {
         let alt = if sp.essen < 0.0 { e.max_essen as f64 } else { sp.essen };
         sp.essen = (alt + essen as f64).clamp(0.0, e.max_essen as f64);
-        t.push(if sp.essen >= e.max_essen as f64 { "satt".into() } else if essen > 0 { "weniger hungrig".into() } else { "hungriger".into() });
+        t.push(if sp.essen >= e.max_essen as f64 { t!("satt").into() } else if essen > 0 { t!("weniger hungrig").into() } else { t!("hungriger").into() });
     }
     if trinken != 0 {
         let alt = if sp.trinken < 0.0 { e.max_trinken as f64 } else { sp.trinken };
         sp.trinken = (alt + trinken as f64).clamp(0.0, e.max_trinken as f64);
-        t.push(if sp.trinken >= e.max_trinken as f64 { "Durst gelöscht".into() } else if trinken > 0 { "weniger durstig".into() } else { "durstiger".into() });
+        t.push(if sp.trinken >= e.max_trinken as f64 { t!("Durst gelöscht").into() } else if trinken > 0 { t!("weniger durstig").into() } else { t!("durstiger").into() });
     }
     t
 }

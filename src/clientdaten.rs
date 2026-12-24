@@ -1,6 +1,7 @@
 //! Spieldaten "hinter den Kulissen" für MUD-Clients (GMCP und MSDP):
 //! Lebenspunkte für Balken, Raumdaten für den Automapper, Gespräche für Chatfenster.
 
+use sprache_makro::t;
 use crate::daten::Richtung;
 use crate::kampf;
 use crate::telnet::{self, MsdpWert};
@@ -153,7 +154,7 @@ fn gebiet(w: &Welt, id: &str, gebiet: &str) -> String {
     if !gebiet.is_empty() {
         gebiet.to_string()
     } else if crate::oberwelt::ist_oberwelt(id) {
-        "Oberwelt".into()
+        t!("Oberwelt").into()
     } else {
         w.d.welt.name.clone()
     }
@@ -364,7 +365,7 @@ pub fn mssp(w: &Welt, startzeit: u64) -> Vec<(String, String)> {
         ("CODEBASE", format!("RMengine {}", crate::update::VERSION)),
         ("FAMILY", "Custom".into()),
         ("PORT", w.d.welt.port.to_string()),
-        ("LANGUAGE", "German".into()),
+        ("LANGUAGE", if crate::sprache::en() { "English" } else { "German" }.into()),
         ("CRAWL DELAY", "-1".into()),
         ("AREAS", gebiete.len().to_string()),
         ("ROOMS", w.d.raeume.len().to_string()),

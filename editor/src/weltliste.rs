@@ -4,6 +4,7 @@
 //!   Windows: %APPDATA%\RMengine\editor.json
 //!   Linux:   ~/.config/rmengine/editor.json
 
+use sprache_makro::{t, tf};
 use crate::fernwartung::Arbeitskopie;
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -24,11 +25,13 @@ pub struct Weltliste {
     pub welten: Vec<Eintrag>,
     /// Beim Start die Auswahl zeigen (sonst die zuletzt benutzte Welt öffnen)
     pub beim_start_fragen: bool,
+    /// Sprache der Oberfläche: "auto" (wie das System), "de" oder "en"
+    pub sprache: String,
 }
 
 impl Default for Weltliste {
     fn default() -> Self {
-        Weltliste { welten: Vec::new(), beim_start_fragen: true }
+        Weltliste { welten: Vec::new(), beim_start_fragen: true, sprache: "auto".into() }
     }
 }
 
@@ -114,9 +117,9 @@ pub fn info(pfad: &Path) -> Info {
 pub fn wann(sekunden: u64) -> String {
     let tage = jetzt().saturating_sub(sekunden) / 86_400;
     match tage {
-        0 => "heute".into(),
-        1 => "gestern".into(),
-        n if n < 60 => format!("vor {n} Tagen"),
-        n => format!("vor {} Monaten", n / 30),
+        0 => t!("heute").into(),
+        1 => t!("gestern").into(),
+        n if n < 60 => tf!("vor {n} Tagen"),
+        n => tf!("vor {} Monaten", n / 30),
     }
 }

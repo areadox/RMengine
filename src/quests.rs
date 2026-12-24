@@ -14,6 +14,7 @@
 //! Die Schritte werden der Reihe nach erledigt. Danach gibt man die Aufgabe
 //! beim Geber ab (`abgeben` oder einfach mit ihm reden) und bekommt die Belohnung.
 
+use sprache_makro::{t, tf};
 use crate::daten::{QuestDef, SchrittDef};
 use crate::handel::{betrag, im_inventar};
 use crate::spieler::QuestStand;
@@ -22,7 +23,7 @@ use crate::welt::Welt;
 
 fn art_name(q: &QuestDef) -> &'static str {
     if q.art == "aufgabe" {
-        "Aufgabe"
+        t!("Aufgabe")
     } else {
         "Quest"
     }
@@ -37,14 +38,14 @@ pub fn schritt_text(w: &Welt, q: &QuestDef, sch: &SchrittDef) -> String {
     let npc = |id: &str| w.d.monster.get(id).map(|m| m.name.clone()).unwrap_or_else(|| id.to_string());
     let npc_dativ = |id: &str| dativ(w, id);
     match sch.art.as_str() {
-        "toeten" => format!("Besiege {mal}{}", npc(&sch.ziel)),
+        "toeten" => tf!("Besiege {mal}{}", npc(&sch.ziel)),
         "bringen" => {
             let an = if sch.an.is_empty() { &q.geber } else { &sch.an };
-            format!("Bringe {mal}{} zu {}", w.d.gegenstand_name(&sch.ziel), npc_dativ(an))
+            tf!("Bringe {mal}{} zu {}", w.d.gegenstand_name(&sch.ziel), npc_dativ(an))
         }
-        "besuchen" => format!("Gehe zu: {}", w.d.raum(&sch.ziel).map(|r| r.name.clone()).unwrap_or_else(|| sch.ziel.clone())),
-        "sprechen" => format!("Sprich mit {}", npc_dativ(&sch.ziel)),
-        "skript" => format!("Erledige: {}", sch.ziel),
+        "besuchen" => tf!("Gehe zu: {}", w.d.raum(&sch.ziel).map(|r| r.name.clone()).unwrap_or_else(|| sch.ziel.clone())),
+        "sprechen" => tf!("Sprich mit {}", npc_dativ(&sch.ziel)),
+        "skript" => tf!("Erledige: {}", sch.ziel),
         a => a.to_string(),
     }
 }
@@ -86,7 +87,7 @@ fn npc_sagt(w: &Welt, sid: u64, npc: &str, text: &str) {
     let text = text.replace("{spieler}", &w.spieler[&sid].sp.name);
     let zeile = match text.trim().strip_prefix('*') {
         Some(h) => format!("{} {}", gross(npc), h.trim()),
-        None => format!("{{hellcyan}}{} sagt: „{}“{{/}}", gross(npc), text.trim()),
+        None => tf!("{{hellcyan}}{} sagt: „{}“{{/}}", gross(npc), text.trim()),
     };
     w.sende_raum(&raum, &zeile, &[]);
 }
@@ -104,10 +105,10 @@ pub fn angesprochen(w: &mut Welt, sid: u64, mid: u64, nach_aufgabe: bool) {
     // Nummern wie bei "annehmen <nr>" (über alle Angebote im Raum)
     let alle: Vec<String> = angebote_im_raum(w, sid).into_iter().map(|(_, q)| q.id).collect();
     for q in &angebote {
-        let text = if q.angebot.is_empty() { format!("Ich hätte da etwas für dich: {}.", q.name) } else { q.angebot.clone() };
+        let text = if q.angebot.is_empty() { tf!("Ich hätte da etwas für dich: {}.", q.name) } else { q.angebot.clone() };
         npc_sagt(w, sid, &npc.name, &text);
         let nr = alle.iter().position(|id| *id == q.id).map(|i| i + 1).unwrap_or(1);
-        w.sende(sid, &format!("{{grau}}({}: {} – annehmen mit {{gelb}}annehmen {nr}{{/}}{{grau}}){{/}}", art_name(q), q.name));
+        w.sende(sid, &tf!("{{grau}}({}: {} – annehmen mit {{gelb}}annehmen {nr}{{/}}{{grau}}){{/}}", art_name(q), q.name));
     }
     // Läuft schon etwas bei diesem NPC? Dann daran erinnern.
     if angebote.is_empty() {
@@ -126,7 +127,7 @@ pub fn angesprochen(w: &mut Welt, sid: u64, mid: u64, nach_aufgabe: bool) {
 pub fn annehmen(w: &mut Welt, sid: u64, rest: &str) {
     let angebote = angebote_im_raum(w, sid);
     if angebote.is_empty() {
-        w.sende(sid, "Hier bietet dir niemand eine Aufgabe an. Frag die Leute: sage hast du eine aufgabe?");
+        w.sende(sid, t!("Hier bietet dir niemand eine Aufgabe an. Frag die Leute: sage hast du eine aufgabe?"));
         return;
     }
     let such = normalisieren(rest);
@@ -134,11 +135,11 @@ pub fn annehmen(w: &mut Welt, sid: u64, rest: &str) {
         angebote.into_iter().nth(n)
     } else if such.is_empty() {
         if angebote.len() > 1 {
-            let mut t = String::from("Welche Aufgabe willst du annehmen?\n");
+            let mut t = String::from(t!("Welche Aufgabe willst du annehmen?\n"));
             for (i, (npc, q)) in angebote.iter().enumerate() {
-                t.push_str(&format!("  {{gelb}}{:>2}.{{/}} {} {{grau}}({}, von {}){{/}}\n", i + 1, q.name, art_name(q), npc));
+                t.push_str(&tf!("  {{gelb}}{:>2}.{{/}} {} {{grau}}({}, von {}){{/}}\n", i + 1, q.name, art_name(q), npc));
             }
-            t.push_str("Tippe: annehmen <nr>");
+            t.push_str(t!("Tippe: annehmen <nr>"));
             w.sende(sid, &t);
             return;
         }
@@ -147,15 +148,15 @@ pub fn annehmen(w: &mut Welt, sid: u64, rest: &str) {
         angebote.into_iter().find(|(_, q)| normalisieren(&q.name).contains(&such) || normalisieren(&q.id) == such)
     };
     let Some((npc, q)) = gewaehlt else {
-        w.sende(sid, "Diese Aufgabe wird hier nicht angeboten.");
+        w.sende(sid, t!("Diese Aufgabe wird hier nicht angeboten."));
         return;
     };
     if let Some(s) = w.spieler.get_mut(&sid) {
         s.sp.quests.insert(q.id.clone(), QuestStand::default());
     }
-    let text = if q.annahme.is_empty() { "Viel Glück!".to_string() } else { q.annahme.clone() };
+    let text = if q.annahme.is_empty() { t!("Viel Glück!").to_string() } else { q.annahme.clone() };
     npc_sagt(w, sid, &npc, &text);
-    w.sende(sid, &format!("{{hellgelb}}Neue {}: {}{{/}}", art_name(&q), q.name));
+    w.sende(sid, &tf!("{{hellgelb}}Neue {}: {}{{/}}", art_name(&q), q.name));
     if let Some(sch) = q.schritte.first() {
         w.sende(sid, &format!("  → {}", schritt_text(w, &q, sch)));
     }
@@ -171,12 +172,12 @@ pub fn annehmen(w: &mut Welt, sid: u64, rest: &str) {
 /// Befehl "aufgaben [erledigt]"
 pub fn anzeigen(w: &Welt, sid: u64, rest: &str) {
     let sp = &w.spieler[&sid].sp;
-    if normalisieren(rest).starts_with("erledigt") {
+    if ["erledigt", "done", "completed"].iter().any(|x| normalisieren(rest).starts_with(x)) {
         if sp.erledigt.is_empty() {
-            w.sende(sid, "Du hast noch keine Aufgabe erledigt.");
+            w.sende(sid, t!("Du hast noch keine Aufgabe erledigt."));
             return;
         }
-        let mut t = String::from("{fett}Erledigt:{/}\n");
+        let mut t = String::from(t!("{fett}Erledigt:{/}\n"));
         for (id, mal) in &sp.erledigt {
             let name = w.d.quests.get(id).map(|q| q.name.clone()).unwrap_or_else(|| id.clone());
             let wie_oft = if *mal > 1 { format!(" ({mal}x)") } else { String::new() };
@@ -186,10 +187,10 @@ pub fn anzeigen(w: &Welt, sid: u64, rest: &str) {
         return;
     }
     if sp.quests.is_empty() {
-        w.sende(sid, "Du hast gerade keine Aufgaben. Frag die Leute: sage hast du eine aufgabe?\n{grau}(aufgaben erledigt zeigt, was du schon geschafft hast){/}");
+        w.sende(sid, t!("Du hast gerade keine Aufgaben. Frag die Leute: sage hast du eine aufgabe?\n{grau}(aufgaben erledigt zeigt, was du schon geschafft hast){/}"));
         return;
     }
-    let mut t = String::from("{fett}Deine Aufgaben:{/}\n");
+    let mut t = String::from(t!("{fett}Deine Aufgaben:{/}\n"));
     for (nr, (id, st)) in sp.quests.iter().enumerate() {
         let Some(q) = w.d.quests.get(id) else { continue };
         t.push_str(&format!("{{gelb}}{:>2}.{{/}} {{hellgelb}}{}{{/}} {{grau}}({}){{/}}\n", nr + 1, q.name, art_name(q)));
@@ -207,10 +208,10 @@ pub fn anzeigen(w: &Welt, sid: u64, rest: &str) {
         }
         if st.schritt >= q.schritte.len() {
             let geber = dativ(w, &q.geber);
-            t.push_str(&format!("  → {{hellgruen}}Fertig! Kehre zu {geber} zurück.{{/}}\n"));
+            t.push_str(&tf!("  → {{hellgruen}}Fertig! Kehre zu {geber} zurück.{{/}}\n"));
         }
     }
-    t.push_str("{grau}(abbrechen <nr> gibt eine Aufgabe auf){/}");
+    t.push_str(t!("{grau}(abbrechen <nr> gibt eine Aufgabe auf){/}"));
     w.sende(sid, &t);
 }
 
@@ -225,14 +226,14 @@ pub fn abbrechen(w: &mut Welt, sid: u64, rest: &str) {
         .cloned(),
     };
     let Some(id) = id else {
-        w.sende(sid, "Welche Aufgabe willst du abbrechen? (aufgaben zeigt sie mit Nummern)");
+        w.sende(sid, t!("Welche Aufgabe willst du abbrechen? (aufgaben zeigt sie mit Nummern)"));
         return;
     };
     let name = w.d.quests.get(&id).map(|q| q.name.clone()).unwrap_or_default();
     if let Some(s) = w.spieler.get_mut(&sid) {
         s.sp.quests.remove(&id);
     }
-    w.sende(sid, &format!("Du gibst die Aufgabe „{name}“ auf."));
+    w.sende(sid, &tf!("Du gibst die Aufgabe „{name}“ auf."));
 }
 
 /// Befehl "abgeben": Aufgaben bei NPCs im Raum abgeben (und Gegenstände übergeben).
@@ -248,7 +249,7 @@ pub fn abgeben(w: &mut Welt, sid: u64) {
         etwas |= abgeben_bei(w, sid, &id, &name);
     }
     if !etwas {
-        w.sende(sid, "Hier kannst du nichts abgeben.");
+        w.sende(sid, t!("Hier kannst du nichts abgeben."));
     }
 }
 
@@ -280,7 +281,7 @@ fn abgeben_bei(w: &mut Welt, sid: u64, npc_id: &str, npc_name: &str) -> bool {
             }
             let ding = w.d.gegenstand_name(&sch.ziel);
             let _ = npc_name;
-            w.sende(sid, &format!("Du gibst {} {hat}x {ding}.", dativ(w, npc_id)));
+            w.sende(sid, &tf!("Du gibst {} {hat}x {ding}.", dativ(w, npc_id)));
             etwas = true;
             let vorher = st.schritt;
             zaehlen(w, sid, &q, hat);
@@ -353,7 +354,7 @@ fn weiter(w: &mut Welt, sid: u64, qid: &str) {
                 return;
             }
             let geber = dativ(w, &q.geber);
-            w.sende(sid, &format!("{{hellgruen}}Alles erledigt! Kehre zu {geber} zurück.{{/}}"));
+            w.sende(sid, &tf!("{{hellgruen}}Alles erledigt! Kehre zu {geber} zurück.{{/}}"));
         }
         None => abschliessen(w, sid, &q, ""),
     }
@@ -372,10 +373,10 @@ fn abschliessen(w: &mut Welt, sid: u64, q: &QuestDef, npc_name: &str) {
         *s.sp.erledigt.entry(q.id.clone()).or_insert(0) += 1;
     }
     if !npc_name.is_empty() {
-        let text = if q.abschluss.is_empty() { "Hab vielen Dank!".to_string() } else { q.abschluss.clone() };
+        let text = if q.abschluss.is_empty() { t!("Hab vielen Dank!").to_string() } else { q.abschluss.clone() };
         npc_sagt(w, sid, npc_name, &text);
     }
-    w.sende(sid, &format!("\n{{fett}}{{hellgelb}}*** {} erledigt: {} ***{{/}}", art_name(q), q.name));
+    w.sende(sid, &tf!("\n{{fett}}{{hellgelb}}*** {} erledigt: {} ***{{/}}", art_name(q), q.name));
     let b = q.belohnung.clone();
     let mut erhalten = Vec::new();
     if b.geld > 0 {
@@ -402,19 +403,19 @@ fn abschliessen(w: &mut Welt, sid: u64, q: &QuestDef, npc_name: &str) {
         for (id, name) in zauber {
             if !s.sp.zauber.contains(&id) {
                 s.sp.zauber.push(id);
-                erhalten.push(format!("Zauber {name}"));
+                erhalten.push(tf!("Zauber {name}"));
             }
         }
         if !b.titel.is_empty() {
             s.sp.titel = b.titel.clone();
-            erhalten.push(format!("Titel „{}“", b.titel));
+            erhalten.push(tf!("Titel „{}“", b.titel));
         }
     }
     if !erhalten.is_empty() {
-        w.sende(sid, &format!("{{hellgruen}}Belohnung: {}{{/}}", erhalten.join(", ")));
+        w.sende(sid, &tf!("{{hellgruen}}Belohnung: {}{{/}}", erhalten.join(", ")));
     }
     if b.erfahrung > 0 {
-        w.sende(sid, &format!("{{hellgruen}}Du erhältst {} Erfahrungspunkte.{{/}}", b.erfahrung));
+        w.sende(sid, &tf!("{{hellgruen}}Du erhältst {} Erfahrungspunkte.{{/}}", b.erfahrung));
         crate::kampf::erfahrung_geben(w, sid, b.erfahrung);
     }
     let sp = w.spieler[&sid].sp.clone();

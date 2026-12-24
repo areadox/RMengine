@@ -122,6 +122,23 @@ const STANDARD: &[(&str, &[&str])] = &[
     ),
 ];
 
+/// In englischen Welten (sprache = "en") gelten zusätzlich diese.
+const STANDARD_ENGLISCH: &[(&str, &[&str])] = &[
+    ("aufgabe", &["quest", "quests", "task", "tasks", "can i help", "need help", "work for me", "anything to do", "adventure"]),
+    ("beruf", &["job", "work", "profession", "trade", "occupation", "what do you do", "who are you"]),
+    ("name", &["your name", "you called", "name"]),
+    ("neuigkeiten", &["news", "rumour", "rumours", "rumor", "rumors", "gossip", "whats new"]),
+    ("ort", &["where am i", "this place", "place", "where are we", "what is this"]),
+    ("abschied", &["bye", "goodbye", "farewell", "see you", "good night"]),
+    ("begruessung", &["hello", "hi", "hey", "greetings", "good day", "good morning", "good evening", "welcome"]),
+];
+
+/// Alle Standardfragen der eingestellten Sprache
+fn standard() -> impl Iterator<Item = &'static (&'static str, &'static [&'static str])> {
+    let englisch = if crate::sprache::en() { STANDARD_ENGLISCH } else { &[] };
+    STANDARD.iter().chain(englisch)
+}
+
 /// Passt ein Stichwort zum Satz? Ganze Wörter oder Wortgruppen.
 fn kommt_vor(satz: &str, stichwort: &str) -> bool {
     let stichwort = normalisieren(stichwort);
@@ -145,7 +162,7 @@ pub fn satz_vorbereiten(t: &str) -> String {
 /// Fragt der Satz nach einer Aufgabe ("hast du eine Aufgabe für mich")?
 pub fn fragt_nach_aufgabe(frage: &str) -> bool {
     let satz = satz_vorbereiten(frage);
-    STANDARD.iter().filter(|(art, _)| *art == "aufgabe").any(|(_, woerter)| woerter.iter().any(|w| kommt_vor(&satz, w)))
+    standard().filter(|(art, _)| *art == "aufgabe").any(|(_, woerter)| woerter.iter().any(|w| kommt_vor(&satz, w)))
 }
 
 /// Was antwortet der NPC? `None` = er versteht die Frage nicht.
@@ -162,7 +179,7 @@ pub fn antwort(g: &GespraechDef, themen: &[ThemaDef], frage: &str) -> Option<Str
             }
         }
     }
-    for (art, stichwoerter) in STANDARD {
+    for (art, stichwoerter) in standard() {
         if stichwoerter.iter().any(|w| kommt_vor(&satz, w)) {
             let texte = match *art {
                 "aufgabe" => &g.aufgabe,
@@ -192,7 +209,7 @@ pub fn themenliste(g: &GespraechDef, themen: &[ThemaDef]) -> Vec<String> {
         ("Ort", &g.ort),
     ] {
         if !t.ist_leer() {
-            aus.push(name.to_string());
+            aus.push(crate::sprache::begriff(name).to_string());
         }
     }
     for t in themen {

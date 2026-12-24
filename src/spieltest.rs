@@ -39,10 +39,17 @@ fn kopieren(von: &std::path::Path, nach: &std::path::Path) {
 impl Test {
     /// Neue Welt aus der Beispielwelt, ein Spieler steht im Raum `raum`
     fn neu(raum: &str) -> Test {
+        Test::in_sprache(raum, "de")
+    }
+
+    fn in_sprache(raum: &str, sprache: &str) -> Test {
         let ordner = std::env::temp_dir().join(format!("rmengine_spieltest_{}_{}", std::process::id(), ZAEHLER.fetch_add(1, Ordering::Relaxed)));
         let _ = std::fs::remove_dir_all(&ordner);
         kopieren(&PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("daten"), &ordner.join("daten"));
         let daten = ordner.join("daten");
+        let datei = daten.join("welt.toml");
+        let welt = std::fs::read_to_string(&datei).unwrap();
+        std::fs::write(&datei, welt.replace("sprache    = \"de\"", &format!("sprache = \"{sprache}\""))).unwrap();
         let d = crate::daten::laden(&daten).expect("Beispielwelt lädt");
         let mut w = Welt::neu(d, &daten);
         // Keine Monster, die dazwischenfunken (außer der Test will welche)
@@ -218,4 +225,33 @@ fn passwort_mit_argon2_und_alte_bleiben_gueltig() {
     alt.salz = "abc".into();
     alt.passwort_hash = crate::spieler::passwort_hash("geheim", "abc");
     assert!(alt.passwort_veraltet() && alt.passwort_stimmt("geheim"));
+}
+
+/// sprache = "en" in welt.toml: englische Befehle und Meldungen (die Weltdaten bleiben, wie sie sind)
+#[test]
+fn englische_welt() {
+    crate::sprache::mit(true, || {
+        let mut t = Test::in_sprache("dorfplatz", "en");
+        let a = t.tippe("look");
+        assert!(a.contains("Exits: "), "{a}");
+        let a = t.tippe("help");
+        assert!(a.contains("Looking and moving") && a.contains("take <thing|all>"), "{a}");
+        assert!(!a.contains("Umsehen"), "{a}");
+        let a = t.tippe("help drop");
+        assert!(a.contains("Drop something"), "{a}");
+        let a = t.tippe("drop brot");
+        assert!(a.contains("You drop"), "{a}");
+        let a = t.tippe("get brot");
+        assert!(a.contains("You take"), "{a}");
+        let a = t.tippe("settings mapsize large");
+        assert!(a.contains("The map is now large."), "{a}");
+        assert_eq!(t.w.spieler[&t.sid].sp.einstellungen.kartengroesse, 1);
+        let a = t.tippe("settings");
+        assert!(a.contains("mapsize") && !a.contains("kartengroesse"), "{a}");
+        // Deutsche Wörter gelten weiter
+        let a = t.tippe("haltung defensiv");
+        assert!(a.contains("Your stance is now defensive."), "{a}");
+        let a = t.tippe("quatsch");
+        assert!(a.contains("Pardon?"), "{a}");
+    });
 }

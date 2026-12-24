@@ -8,7 +8,7 @@ and you draw the landscape as a text picture. No programming is needed.
 
 **How to build a world is described in [ANLEITUNG.en.md](ANLEITUNG.en.md).**
 
-> The game texts, commands and the world editor are currently in German. This page gives the German commands with their English meaning in brackets.
+> **German and English:** the world editor and messages follow the system language (adjustable in the editor under 🌍 Worlds). Each world decides which language is used in the game with `sprache = "de"` or `"en"` in `welt.toml`; with `"en"` there are English commands such as `look`, `take` and `cast`. See [the guide](ANLEITUNG.en.md#language-german-or-english). This page gives the German commands with their English meaning in brackets. The included sample world is in German.
 
 ## Installation
 
@@ -40,7 +40,7 @@ Mudlet or any other MUD client works just as well.
 
 ```bash
 cargo run --release              # start the server (port 4000)
-cargo run --release -- --pruefen # only check the world data
+cargo run --release -- --check   # only check the world data
 cargo run --release -p rmeditor  # graphical world editor (opens ./daten)
 ```
 
@@ -51,7 +51,7 @@ How to use the editor is described in [ANLEITUNG.en.md](ANLEITUNG.en.md#the-grap
 ## Publishing a new version
 
 1. Increase the `version` in `Cargo.toml` and `editor/Cargo.toml` (we count up at the end: 0.2.1, 0.2.2, …) and commit.
-2. On GitHub, start **Actions → Release → Run workflow**. Write the new features into the field *"Was ist neu?"* (What's new?): they appear in the release and during the update.
+2. On GitHub, start **Actions → Release → Run workflow**. Write the new features into the field *"Was ist neu?"* (German) and optionally *"What's new?"* (English): they appear in the release and during the update.
 
    Alternatively, push a tag:
 
@@ -73,7 +73,7 @@ the update and publishes everything as a release.
 - **Overworld:** a landscape that you draw as a text picture, with terrain-dependent visibility (forest reduces it, mountains block it, peaks give a wide view), towns and dungeons as entrances, special places, automatic descriptions and `weltkarte` (world map)
 - ASCII town map generated automatically from the room coordinates, with floors, terrain types, legend and diagonals
 - central management of items, monsters, skills and spells, all in TOML
-- thorough checking of the data with German error messages and suggestions for typos
+- thorough checking of the data with German or English error messages and suggestions for typos
 - `neuladen` (reload) while the game is running, and a **server console** in the engine's window (neuladen, wer, verkuende, rolle, fernwartung, ende … – reload, who, announce, role, remote maintenance, quit)
 - Players are saved: inventory, equipment, skills, spells, visited rooms, playing time
 - **Character sheet** (`sp`) with bars, equipment bonuses and progress; **player book** (Spielerbuch) for personal settings (map, brief mode, line width, title, password …)
@@ -119,6 +119,7 @@ the update and publishes everything as a release.
 | `clientdaten.rs` | Game data for clients: values, room, conversations, MSSP |
 | `spieler.rs` | Saving, loading, passwords                                   |
 | `text.rs`    | Colours, line wrapping, typo suggestions                     |
+| `sprache.rs` | German/English; the English texts are in `en.txt` (macros: `sprache-makro/`) |
 | `update.rs`  | Update function via GitHub releases                          |
 | `beschreibung.rs` | Details, senses and library                             |
 | `gespraech.rs` | NPC conversations                                          |

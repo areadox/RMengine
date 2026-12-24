@@ -15,6 +15,7 @@
 //! | MSDP      | dasselbe für Clients, die MSDP statt GMCP nutzen            |
 //! | MSSP      | Serverinfos für MUD-Verzeichnisse                           |
 
+use sprache_makro::t;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex, MutexGuard};
 use tokio::sync::mpsc::UnboundedSender;
@@ -95,7 +96,7 @@ impl Protokolle {
     /// "Mudlet 4.17.2" oder "unbekannt"
     pub fn client_name(&self) -> String {
         match (self.client.is_empty(), self.client_version.is_empty()) {
-            (true, _) => "unbekannt".into(),
+            (true, _) => t!("unbekannt").into(),
             (false, true) => self.client.clone(),
             (false, false) => format!("{} {}", self.client, self.client_version),
         }
@@ -118,7 +119,7 @@ impl Protokolle {
             }
         }
         if v.is_empty() {
-            "keine".into()
+            t!("keine").into()
         } else {
             v.join(", ")
         }

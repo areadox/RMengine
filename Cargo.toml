@@ -24,6 +24,9 @@ rcgen = { version = "0.13", default-features = false, features = ["ring", "pem",
 mlua = { version = "0.10", features = ["lua54", "vendored", "send"] }
 # Passwörter sicher speichern (Argon2)
 argon2 = "0.5"
+# Zweisprachige Texte (Deutsch im Quelltext, Englisch in en.txt)
+sprache-makro = { path = "sprache-makro" }
+sys-locale = "0.3"
 
 [profile.release]
 strip = true
@@ -33,4 +36,4 @@ codegen-units = 1
 # Der grafische Welteditor liegt in editor/ (eigenes Programm: rmeditor).
 # `cargo build` im Hauptordner baut weiterhin nur den Server.
 [workspace]
-members = [".", "editor"]
+members = [".", "editor", "sprache-makro"]

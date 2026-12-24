@@ -8,6 +8,7 @@
 //!   Ausdauer und Abklingzeit. Passt etwas nicht (z.B. das Mana ist alle),
 //!   schlägt man ganz normal mit der Waffe zu.
 
+use sprache_makro::{t, tf};
 use crate::daten::ZauberDef;
 use crate::text::normalisieren;
 use crate::welt::Welt;
@@ -83,28 +84,28 @@ pub fn befehl(w: &mut Welt, sid: u64, rest: &str) {
     if such.is_empty() {
         let aktuell = anzeige(w, sid);
         let mut t = if aktuell.is_empty() {
-            String::from("Du hältst nichts bereit – im Kampf schlägst du mit der Waffe zu.\n")
+            String::from(t!("Du hältst nichts bereit – im Kampf schlägst du mit der Waffe zu.\n"))
         } else {
-            format!("Bereit: {{hellmagenta}}{aktuell}{{/}} – der Autoangriff setzt es ein, sobald es geht.\n")
+            tf!("Bereit: {{hellmagenta}}{aktuell}{{/}} – der Autoangriff setzt es ein, sobald es geht.\n")
         };
         if liste.is_empty() {
-            t.push_str("Du kennst keine Zauber oder Techniken gegen Gegner, die du bereithalten könntest.");
+            t.push_str(t!("Du kennst keine Zauber oder Techniken gegen Gegner, die du bereithalten könntest."));
         } else {
-            t.push_str("{fett}Möglich:{/}\n");
+            t.push_str(t!("{fett}Möglich:{/}\n"));
             for (i, z) in liste.iter().enumerate() {
-                let art = if z.ist_technik() { "Technik" } else { "Zauber, braucht Zauberstab" };
+                let art = if z.ist_technik() { t!("Technik") } else { t!("Zauber, braucht Zauberstab") };
                 t.push_str(&format!("  {{gelb}}{:>2}.{{/}} {} {{grau}}({art}){{/}}\n", i + 1, z.name));
             }
-            t.push_str("Wählen: bereite <nr|name>, aufheben: bereite nichts");
+            t.push_str(t!("Wählen: bereite <nr|name>, aufheben: bereite nichts"));
         }
         w.sende(sid, t.trim_end());
         return;
     }
-    if matches!(such.as_str(), "nichts" | "aus" | "keinen" | "keine") {
+    if matches!(such.as_str(), "nichts" | "aus" | "keinen" | "keine" | "nothing" | "none" | "off") {
         if let Some(s) = w.spieler.get_mut(&sid) {
             s.sp.bereit.clear();
         }
-        w.sende(sid, "Du hältst nichts mehr bereit.");
+        w.sende(sid, t!("Du hältst nichts mehr bereit."));
         return;
     }
     let gewaehlt = match crate::gemeinschaft::nummer(rest) {
@@ -118,9 +119,9 @@ pub fn befehl(w: &mut Welt, sid: u64, rest: &str) {
     let Some(z) = gewaehlt else {
         let kennt = w.spieler[&sid].sp.zauber.iter().filter_map(|id| w.d.zauber.get(id)).any(|z| normalisieren(&z.name).starts_with(&such));
         let t = if kennt {
-            "Das kannst du nicht bereithalten: Es muss gegen Gegner wirken, und du musst in der richtigen Gilde sein."
+            t!("Das kannst du nicht bereithalten: Es muss gegen Gegner wirken, und du musst in der richtigen Gilde sein.")
         } else {
-            "Das kennst du nicht. (bereite zeigt, was möglich ist)"
+            t!("Das kennst du nicht. (bereite zeigt, was möglich ist)")
         };
         w.sende(sid, t);
         return;
@@ -128,8 +129,8 @@ pub fn befehl(w: &mut Welt, sid: u64, rest: &str) {
     if let Some(s) = w.spieler.get_mut(&sid) {
         s.sp.bereit = z.id.clone();
     }
-    w.sende(sid, &format!("Du hältst {{hellmagenta}}{}{{/}} bereit.", z.name));
+    w.sende(sid, &tf!("Du hältst {{hellmagenta}}{}{{/}} bereit.", z.name));
     if !z.ist_technik() && !hat_zauberstab(w, sid) {
-        w.sende(sid, "{grau}Ohne angelegten Zauberstab wirkt der Zauber nicht von selbst.{/}");
+        w.sende(sid, t!("{grau}Ohne angelegten Zauberstab wirkt der Zauber nicht von selbst.{/}"));
     }
 }

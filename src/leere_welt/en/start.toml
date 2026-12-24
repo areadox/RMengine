@@ -1,0 +1,18 @@
+# =====================================================================
+#  The first room of your world
+# =====================================================================
+#  The easiest way to add more rooms is the world editor (map view).
+#  Coordinates: x grows to the EAST, y to the NORTH, z UPWARDS.
+#  Exits (names are German): nord, nordost, ost, suedost, sued, suedwest,
+#  west, nordwest (compass directions, clockwise from north), hoch (up), runter (down)
+
+[[raum]]
+id       = "start"
+name     = "An empty square"
+x = 0
+y = 0
+gebiet   = "start"
+gelaende = "platz"
+beschreibung = """
+You are standing on an empty square. There is nothing here yet – but from
+here a whole world will grow."""

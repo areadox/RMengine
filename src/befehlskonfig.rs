@@ -18,6 +18,8 @@
 //!     ziel        = "{name} verbeugt sich vor dir."
 //!     andere_ziel = "{name} verbeugt sich vor {ziel}."
 
+use crate::sprache::begriff;
+use sprache_makro::tf;
 use crate::befehlsliste::{self, EINGEBAUT};
 use crate::text::{self, normalisieren};
 use serde::Deserialize;
@@ -99,7 +101,7 @@ impl Befehle {
     pub fn woerter(&self, id: &str) -> Vec<String> {
         match self.a(id).and_then(|a| a.woerter.clone()) {
             Some(w) => w,
-            None => befehlsliste::finde(id).map(|e| e.woerter.iter().map(|s| s.to_string()).collect()).unwrap_or_default(),
+            None => befehlsliste::standard_woerter(id),
         }
     }
 
@@ -121,14 +123,14 @@ impl Befehle {
     pub fn hilfe(&self, id: &str) -> String {
         self.a(id)
             .and_then(|a| a.hilfe.clone())
-            .or_else(|| befehlsliste::finde(id).map(|e| e.hilfe.to_string()))
+            .or_else(|| befehlsliste::finde(id).map(|e| begriff(e.hilfe).to_string()))
             .unwrap_or_default()
     }
 
     pub fn syntax(&self, id: &str) -> String {
         self.a(id)
             .and_then(|a| a.syntax.clone())
-            .or_else(|| befehlsliste::finde(id).map(|e| e.syntax.to_string()))
+            .or_else(|| befehlsliste::finde(id).map(|e| begriff(e.syntax).to_string()))
             .unwrap_or_default()
     }
 
@@ -167,19 +169,19 @@ pub fn laden(
             Ok(t) => match toml::from_str(&t) {
                 Ok(d) => d,
                 Err(e) => {
-                    fehler.push(format!("Fehler in '{name}':\n{}", crate::daten::toml_fehler_uebersetzen(&e)));
+                    fehler.push(tf!("Fehler in '{name}':\n{}", crate::daten::toml_fehler_uebersetzen(&e)));
                     continue;
                 }
             },
             Err(e) => {
-                fehler.push(format!("Kann '{name}' nicht lesen: {e}"));
+                fehler.push(tf!("Kann '{name}' nicht lesen: {e}"));
                 continue;
             }
         };
         for (id, a) in datei.befehl {
             match anpassung.entry(id) {
                 std::collections::btree_map::Entry::Occupied(e) => {
-                    fehler.push(format!("[{name}] [befehl.{}] steht in mehreren Dateien.", e.key()));
+                    fehler.push(tf!("[{name}] [befehl.{}] steht in mehreren Dateien.", e.key()));
                 }
                 std::collections::btree_map::Entry::Vacant(e) => {
                     e.insert(a);
@@ -194,33 +196,33 @@ pub fn laden(
 
     // Unbekannte Befehle und ungültige Werte
     for (id, a) in &b.anpassung {
-        let wo = format!("Befehle [befehl.{id}]");
+        let wo = tf!("Befehle [befehl.{id}]");
         if befehlsliste::finde(id).is_none() {
-            let tipp = text::vorschlag(id, ids.iter()).map(|v| format!(" Meintest du '{v}'?")).unwrap_or_default();
-            fehler.push(format!("{wo}: Einen eingebauten Befehl '{id}' gibt es nicht.{tipp}"));
+            let tipp = text::vorschlag(id, ids.iter()).map(|v| tf!(" Meintest du '{v}'?")).unwrap_or_default();
+            fehler.push(tf!("{wo}: Einen eingebauten Befehl '{id}' gibt es nicht.{tipp}"));
         }
         if let Some(r) = &a.rolle {
             if !befehlsliste::ROLLEN.contains(&r.as_str()) {
-                fehler.push(format!("{wo}: Rolle '{r}' gibt es nicht. Erlaubt: spieler, baumeister, admin"));
+                fehler.push(tf!("{wo}: Rolle '{r}' gibt es nicht. Erlaubt: spieler, baumeister, admin"));
             }
         }
         if a.woerter.as_ref().is_some_and(|w| w.iter().all(|x| x.trim().is_empty())) {
-            fehler.push(format!("{wo}: 'woerter' darf nicht leer sein. Zum Abschalten: aktiv = false"));
+            fehler.push(tf!("{wo}: 'woerter' darf nicht leer sein. Zum Abschalten: aktiv = false"));
         }
         if matches!(id.as_str(), "hilfe" | "ende") && a.aktiv == Some(false) {
-            warn.push(format!("{wo}: Ohne diesen Befehl kommen Spieler kaum zurecht."));
+            warn.push(tf!("{wo}: Ohne diesen Befehl kommen Spieler kaum zurecht."));
         }
     }
     for (i, g) in b.gesten.iter().enumerate() {
-        let wo = format!("Befehle, Geste '{}'", g.woerter.first().cloned().unwrap_or_else(|| (i + 1).to_string()));
+        let wo = tf!("Befehle, Geste '{}'", g.woerter.first().cloned().unwrap_or_else(|| (i + 1).to_string()));
         if g.woerter.iter().all(|x| x.trim().is_empty()) {
             fehler.push(format!("{wo}: 'woerter' fehlt."));
         }
         if g.selbst.trim().is_empty() && g.selbst_ziel.trim().is_empty() {
-            fehler.push(format!("{wo}: Es fehlt 'selbst' (oder 'selbst_ziel' für Gesten mit Ziel)."));
+            fehler.push(tf!("{wo}: Es fehlt 'selbst' (oder 'selbst_ziel' für Gesten mit Ziel)."));
         }
         if !befehlsliste::ROLLEN.contains(&g.rolle.as_str()) {
-            fehler.push(format!("{wo}: Rolle '{}' gibt es nicht. Erlaubt: spieler, baumeister, admin", g.rolle));
+            fehler.push(tf!("{wo}: Rolle '{}' gibt es nicht. Erlaubt: spieler, baumeister, admin", g.rolle));
         }
     }
 
@@ -232,11 +234,11 @@ pub fn laden(
             return;
         }
         if befehlsliste::RICHTUNGSWOERTER.contains(&w.as_str()) {
-            warn.push(format!("Befehle: '{w}' ({name}) ist auch eine Richtung – zum Gehen muss man dann 'gehe {w}' tippen."));
+            warn.push(tf!("Befehle: '{w}' ({name}) ist auch eine Richtung – zum Gehen muss man dann 'gehe {w}' tippen."));
         }
         if let Some(anderer) = belegt.get(&w) {
             if *anderer != name {
-                fehler.push(format!("Befehle: Das Wort '{w}' gehört zu '{anderer}' und zu '{name}'."));
+                fehler.push(tf!("Befehle: Das Wort '{w}' gehört zu '{anderer}' und zu '{name}'."));
             }
             return;
         }
@@ -248,7 +250,7 @@ pub fn laden(
             continue;
         }
         for w in b.woerter(e.id) {
-            eintragen(&mut b, &w, Treffer::Befehl(e.id), format!("Befehl {}", e.id));
+            eintragen(&mut b, &w, Treffer::Befehl(e.id), tf!("Befehl {}", e.id));
         }
     }
     let gesten = b.gesten.clone();
@@ -256,7 +258,7 @@ pub fn laden(
         if !g.aktiv {
             continue;
         }
-        let name = format!("Geste {}", g.woerter.first().cloned().unwrap_or_default());
+        let name = tf!("Geste {}", g.woerter.first().cloned().unwrap_or_default());
         for w in &g.woerter {
             eintragen(&mut b, w, Treffer::Geste(i), name.clone());
         }
@@ -265,7 +267,7 @@ pub fn laden(
         if !e.aktiv {
             continue;
         }
-        let name = format!("eigener Befehl {}", e.id);
+        let name = tf!("eigener Befehl {}", e.id);
         for w in &e.woerter {
             eintragen(&mut b, w, Treffer::Eigen(i), name.clone());
         }
@@ -286,6 +288,24 @@ mod tests {
         assert!(matches!(b.aufloesen("kill"), Some(Treffer::Befehl("toete"))));
         assert!(matches!(b.aufloesen("Töte"), Some(Treffer::Befehl("toete"))));
         assert!(b.aufloesen("norden").is_none());
+    }
+
+    #[test]
+    fn englische_woerter() {
+        use crate::sprache::{begriff, mit};
+        let (mut f, mut w) = (Vec::new(), Vec::new());
+        let b = mit(true, || laden(Path::new("/gibt/es/nicht"), &BTreeMap::new(), &mut f, &mut w));
+        assert!(f.is_empty() && w.is_empty(), "{f:?} {w:?}");
+        assert!(matches!(b.aufloesen("consider"), Some(Treffer::Befehl("schaetze"))));
+        assert!(matches!(b.aufloesen("schaetze"), Some(Treffer::Befehl("schaetze"))));
+        mit(true, || {
+            for e in EINGEBAUT {
+                assert!(!befehlsliste::englisch(e.id).is_empty(), "kein englisches Wort für {}", e.id);
+                // Die Syntax in der Hilfe beginnt mit dem englischen Hauptnamen
+                assert!(begriff(e.syntax).starts_with(&b.hauptname(e.id)), "{} / {}", begriff(e.syntax), b.hauptname(e.id));
+                assert!(begriff(e.hilfe) != e.hilfe, "{} ohne englische Hilfe", e.id);
+            }
+        });
     }
 
     #[test]

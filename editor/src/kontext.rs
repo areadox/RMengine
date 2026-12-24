@@ -7,6 +7,7 @@
 //! Ereignis schicken. (Der Klick auf den Menüpunkt landet sonst zusätzlich im
 //! Feld darunter und nimmt ihm den Fokus weg.)
 
+use sprache_makro::t;
 use eframe::egui::{self, text::CCursor, text::CCursorRange, Event, Key, Modifiers, Response, TextEdit, Ui, ViewportCommand};
 
 #[derive(Clone)]
@@ -98,29 +99,29 @@ pub fn feld(ui: &mut Ui, edit: TextEdit) -> Response {
         .unwrap_or_default();
     antwort.context_menu(|ui| {
         let hat_auswahl = !markiert.is_empty();
-        if ui.add_enabled(hat_auswahl, egui::Button::new("✂ Ausschneiden")).clicked() {
+        if ui.add_enabled(hat_auswahl, egui::Button::new(t!("✂ Ausschneiden"))).clicked() {
             merken(ui.ctx(), id, Aktion::Ereignis(Event::Cut));
             ui.close();
         }
-        if ui.add_enabled(hat_auswahl, egui::Button::new("📋 Kopieren")).clicked() {
+        if ui.add_enabled(hat_auswahl, egui::Button::new(t!("📋 Kopieren"))).clicked() {
             ui.ctx().copy_text(markiert.clone());
             ui.close();
         }
-        if ui.button("📥 Einfügen").clicked() {
+        if ui.button(t!("📥 Einfügen")).clicked() {
             merken(ui.ctx(), id, Aktion::Einfuegen);
             ui.close();
         }
         ui.separator();
-        if ui.button("Alles markieren").clicked() {
+        if ui.button(t!("Alles markieren")).clicked() {
             merken(ui.ctx(), id, Aktion::AllesMarkieren(text.chars().count()));
             ui.close();
         }
-        if ui.add_enabled(!text.is_empty(), egui::Button::new("Alles kopieren")).clicked() {
+        if ui.add_enabled(!text.is_empty(), egui::Button::new(t!("Alles kopieren"))).clicked() {
             ui.ctx().copy_text(text.clone());
             ui.close();
         }
         ui.separator();
-        if ui.button("Rückgängig").on_hover_text("Strg+Z").clicked() {
+        if ui.button(t!("Rückgängig")).on_hover_text(t!("Strg+Z")).clicked() {
             let e = Event::Key { key: Key::Z, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::COMMAND };
             merken(ui.ctx(), id, Aktion::Ereignis(e));
             ui.close();

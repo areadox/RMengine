@@ -1,6 +1,7 @@
 //! Der Telnet-Server: nimmt Verbindungen an, erledigt das Einloggen
 //! und leitet Eingaben an die Befehle weiter.
 
+use sprache_makro::{t, tf};
 use crate::befehle::{self, Folge};
 use crate::spieler;
 use crate::text::fuer_telnet;
@@ -34,8 +35,8 @@ pub async fn starten(welt: GeteilteWelt) -> io::Result<()> {
     let port = sperren(&welt).d.welt.port;
     let _ = STARTZEIT.set(SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0));
     let listener = TcpListener::bind(("0.0.0.0", port)).await?;
-    println!("Der Server läuft auf Port {port}.");
-    println!("Verbinde dich z.B. mit:  telnet localhost {port}   (oder mit einem MUD-Programm wie Mudlet)");
+    println!("{}", tf!("Der Server läuft auf Port {port}."));
+    println!("{}", tf!("Verbinde dich z.B. mit:  telnet localhost {port}   (oder mit einem MUD-Programm wie Mudlet)"));
 
     // Befehle im Konsolenfenster (neuladen, wer, ende ...)
     tokio::spawn(crate::konsole::starten(welt.clone()));
@@ -68,7 +69,7 @@ pub async fn starten(welt: GeteilteWelt) -> io::Result<()> {
         let w = welt.clone();
         tokio::spawn(async move {
             if let Err(e) = verbindung(sock, w).await {
-                eprintln!("Verbindung {adresse} beendet: {e}");
+                eprintln!("{}", tf!("Verbindung {adresse} beendet: {e}"));
             }
         });
     }
@@ -104,7 +105,7 @@ async fn verbindung(sock: TcpStream, welt: GeteilteWelt) -> io::Result<()> {
 
     // --- Name ---
     let name = loop {
-        sende("Wie heißt deine Figur? ");
+        sende(t!("Wie heißt deine Figur? "));
         let Some(zeile) = leser.zeile().await? else { return Ok(()) };
         match spieler::name_pruefen(&zeile) {
             Ok(n) => break n,
@@ -119,13 +120,13 @@ async fn verbindung(sock: TcpStream, welt: GeteilteWelt) -> io::Result<()> {
             Ok(sp) => sp,
             Err(e) => {
                 eprintln!("{e}");
-                sende("Deine Spielerdatei ist beschädigt. Bitte melde dich beim Betreiber.\n");
+                sende(t!("Deine Spielerdatei ist beschädigt. Bitte melde dich beim Betreiber.\n"));
                 return Ok(());
             }
         };
         let mut versuche = 0;
         loop {
-            sende(&format!("Willkommen zurück, {name}! Passwort: "));
+            sende(&tf!("Willkommen zurück, {name}! Passwort: "));
             echo(ECHO_AUS);
             let Some(pw) = leser.zeile().await? else { return Ok(()) };
             echo(ECHO_AN);
@@ -140,27 +141,27 @@ async fn verbindung(sock: TcpStream, welt: GeteilteWelt) -> io::Result<()> {
             }
             versuche += 1;
             if versuche >= 3 {
-                sende("Falsches Passwort. Auf Wiedersehen!\n");
+                sende(t!("Falsches Passwort. Auf Wiedersehen!\n"));
                 drop(tx);
                 let _ = schreiber.await;
                 return Ok(());
             }
-            sende("Falsches Passwort.\n");
+            sende(t!("Falsches Passwort.\n"));
         }
     } else {
-        sende(&format!("Eine neue Figur namens {name} wird erschaffen.\n"));
+        sende(&tf!("Eine neue Figur namens {name} wird erschaffen.\n"));
         loop {
-            sende("Wähle ein Passwort (mindestens 4 Zeichen): ");
+            sende(t!("Wähle ein Passwort (mindestens 4 Zeichen): "));
             echo(ECHO_AUS);
             let Some(pw1) = leser.zeile().await? else { return Ok(()) };
-            sende("\nNoch einmal: ");
+            sende(t!("\nNoch einmal: "));
             let Some(pw2) = leser.zeile().await? else { return Ok(()) };
             echo(ECHO_AN);
             sende("\n");
             if pw1.chars().count() < 4 {
-                sende("Das Passwort ist zu kurz.\n");
+                sende(t!("Das Passwort ist zu kurz.\n"));
             } else if pw1 != pw2 {
-                sende("Die Passwörter stimmen nicht überein.\n");
+                sende(t!("Die Passwörter stimmen nicht überein.\n"));
             } else {
                 let mut sp = sperren(&welt).neuer_spieler(&name, &pw1);
                 // Rasse wählen, wenn die Welt welche hat
@@ -181,19 +182,19 @@ async fn verbindung(sock: TcpStream, welt: GeteilteWelt) -> io::Result<()> {
                             Some(r) if info => {
                                 let t = crate::gemeinschaft::info(&w.d, r);
                                 drop(w);
-                                sende(&format!("{t}\nDeine Wahl: "));
+                                sende(&tf!("{t}\nDeine Wahl: "));
                             }
                             Some(r) => {
                                 let id = r.id.clone();
                                 let rname = r.name.clone();
                                 crate::gemeinschaft::rasse_anwenden(&w.d, &mut sp, &id);
                                 drop(w);
-                                sende(&format!("Deine Rasse: {rname}.\n"));
+                                sende(&tf!("Deine Rasse: {rname}.\n"));
                                 break;
                             }
                             None => {
                                 drop(w);
-                                sende("Diese Rasse gibt es nicht. Deine Wahl: ");
+                                sende(t!("Diese Rasse gibt es nicht. Deine Wahl: "));
                             }
                         }
                     }
@@ -209,7 +210,7 @@ async fn verbindung(sock: TcpStream, welt: GeteilteWelt) -> io::Result<()> {
         let ergebnis = w.anmelden(sp, tx.clone(), proto.clone());
         if let Ok(id) = ergebnis {
             crate::clientdaten::angemeldet(&w, id);
-            w.sende(id, "{grau}Tippe 'hilfe' für eine Liste der Befehle.{/}\n");
+            w.sende(id, t!("{grau}Tippe 'hilfe' für eine Liste der Befehle.{/}\n"));
             befehle::raum_anzeigen(&w, id);
             befehle::prompt(&w, id);
             if let Some(s) = w.spieler.get(&id) {

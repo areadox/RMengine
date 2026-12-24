@@ -1,5 +1,7 @@
 //! Die Oberfläche des Welteditors.
 
+use crate::sprache::begriff;
+use sprache_makro::{t, tf};
 use crate::befehle::Befehlswerk;
 use crate::fernwartung::Arbeitskopie;
 use crate::fenster::{self, ServerFenster, UpdateFenster};
@@ -212,16 +214,37 @@ impl App {
         self.laden();
     }
 
+    /// Sprache der Oberfläche (die Sprache im Spiel steht in welt.toml, siehe Inhalte → Welt)
+    fn sprache_waehlen(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal(|ui| {
+            ui.label("Sprache / Language:");
+            let vorher = self.weltliste.sprache.clone();
+            for (wert, name) in [("auto", t!("automatisch")), ("de", "Deutsch"), ("en", "English")] {
+                ui.selectable_value(&mut self.weltliste.sprache, wert.to_string(), name);
+            }
+            if self.weltliste.sprache != vorher {
+                crate::sprache::setzen(&self.weltliste.sprache);
+                self.weltliste.speichern();
+                ui.ctx().send_viewport_cmd(egui::ViewportCommand::Title(t!("RMengine – Welteditor").into()));
+                if self.welt.is_some() {
+                    self.probleme = self.alle_probleme();
+                }
+            }
+        });
+        ui.add_space(6.0);
+    }
+
     /// Die Weltauswahl: zuletzt benutzte Welten, andere öffnen, neue anlegen, Server
     fn welten_auswahl(&mut self, ui: &mut egui::Ui) {
         use crate::weltliste::{info, normal, wann};
         let aktuell = self.welt.as_ref().map(|_| normal(Path::new(self.ordner_eingabe.trim())));
         let mut oeffnen = None;
         let mut entfernen = None;
+        self.sprache_waehlen(ui);
         if self.weltliste.welten.is_empty() {
-            ui.label(egui::RichText::new("Noch keine Welt geöffnet.").weak());
+            ui.label(egui::RichText::new(t!("Noch keine Welt geöffnet.")).weak());
         } else {
-            ui.label(egui::RichText::new("Zuletzt bearbeitet").strong());
+            ui.label(egui::RichText::new(t!("Zuletzt bearbeitet")).strong());
             egui::ScrollArea::vertical().max_height(360.0).id_salt("welten").show(ui, |ui| {
                 egui::Grid::new("welten_grid").num_columns(4).spacing([12.0, 6.0]).striped(true).show(ui, |ui| {
                     for e in self.weltliste.welten.clone() {
@@ -231,7 +254,7 @@ impl App {
                         let offen = aktuell.as_deref() == Some(e.pfad.as_str());
                         ui.vertical(|ui| {
                             ui.set_min_width(240.0);
-                            let mut kopf = egui::RichText::new(if offen { format!("{name}  (offen)") } else { name }).strong();
+                            let mut kopf = egui::RichText::new(if offen { tf!("{name}  (offen)") } else { name }).strong();
                             if !i.da {
                                 kopf = kopf.color(Color32::from_rgb(150, 150, 150));
                             }
@@ -243,23 +266,23 @@ impl App {
                         });
                         match &i.server {
                             Some(a) => {
-                                let s = if i.schluessel_gemerkt { "Schlüssel gemerkt" } else { "Schlüssel wird abgefragt" };
-                                ui.label(format!("🌐 {a}")).on_hover_text(format!("Arbeitskopie der Fernwartung – {s}"));
+                                let s = if i.schluessel_gemerkt { t!("Schlüssel gemerkt") } else { t!("Schlüssel wird abgefragt") };
+                                ui.label(format!("🌐 {a}")).on_hover_text(tf!("Arbeitskopie der Fernwartung – {s}"));
                             }
                             None => {
-                                ui.label("💻 lokal");
+                                ui.label(t!("💻 lokal"));
                             }
                         }
                         ui.label(egui::RichText::new(wann(e.zuletzt)).weak());
                         ui.horizontal(|ui| {
                             if i.da {
-                                if ui.add_enabled(!offen, egui::Button::new("Öffnen")).clicked() {
+                                if ui.add_enabled(!offen, egui::Button::new(t!("Öffnen"))).clicked() {
                                     oeffnen = Some(pfad.clone());
                                 }
                             } else {
-                                ui.label(egui::RichText::new("nicht gefunden").color(Color32::from_rgb(240, 110, 110)));
+                                ui.label(egui::RichText::new(t!("nicht gefunden")).color(Color32::from_rgb(240, 110, 110)));
                             }
-                            if ui.small_button("✖").on_hover_text("Aus der Liste nehmen (die Dateien bleiben)").clicked() {
+                            if ui.small_button("✖").on_hover_text(t!("Aus der Liste nehmen (die Dateien bleiben)")).clicked() {
                                 entfernen = Some(e.pfad.clone());
                             }
                         });
@@ -268,7 +291,7 @@ impl App {
                 });
             });
             let mut fragen = self.weltliste.beim_start_fragen;
-            if ui.checkbox(&mut fragen, "Beim Start diese Auswahl zeigen (sonst die zuletzt benutzte Welt öffnen)").changed() {
+            if ui.checkbox(&mut fragen, t!("Beim Start diese Auswahl zeigen (sonst die zuletzt benutzte Welt öffnen)")).changed() {
                 self.weltliste.beim_start_fragen = fragen;
                 self.weltliste.speichern();
             }
@@ -278,43 +301,43 @@ impl App {
         }
         ui.add_space(10.0);
         ui.separator();
-        ui.label(egui::RichText::new("Andere Welt öffnen").strong());
+        ui.label(egui::RichText::new(t!("Andere Welt öffnen")).strong());
         ui.horizontal(|ui| {
-            ui.label("Datenordner (mit welt.toml):");
+            ui.label(t!("Datenordner (mit welt.toml):"));
             let r = crate::kontext::feld(ui, egui::TextEdit::singleline(&mut self.ordner_eingabe).desired_width(380.0));
-            if ui.button("Öffnen").clicked() || (r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter))) {
+            if ui.button(t!("Öffnen")).clicked() || (r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter))) {
                 oeffnen = Some(PathBuf::from(self.ordner_eingabe.trim()));
             }
         });
         ui.add_space(6.0);
-        ui.label(egui::RichText::new("Neue leere Welt").strong());
+        ui.label(egui::RichText::new(t!("Neue leere Welt")).strong());
         ui.horizontal(|ui| {
-            ui.label("Ordner:");
-            crate::kontext::feld(ui, egui::TextEdit::singleline(&mut self.neue_welt_eingabe).hint_text("z.B. C:\\Users\\Du\\Documents\\MeineWelt").desired_width(380.0));
+            ui.label(t!("Ordner:"));
+            crate::kontext::feld(ui, egui::TextEdit::singleline(&mut self.neue_welt_eingabe).hint_text(t!("z.B. C:\\Users\\Du\\Documents\\MeineWelt")).desired_width(380.0));
             let ziel = PathBuf::from(self.neue_welt_eingabe.trim());
             let ok = !self.neue_welt_eingabe.trim().is_empty();
-            if ui.add_enabled(ok, egui::Button::new("Anlegen und öffnen")).on_hover_text("welt.toml mit allen Einstellungen, ein Startraum und die üblichen Ordner").clicked() {
+            if ui.add_enabled(ok, egui::Button::new(t!("Anlegen und öffnen"))).on_hover_text(t!("welt.toml mit allen Einstellungen, ein Startraum und die üblichen Ordner")).clicked() {
                 match crate::neue_welt::anlegen(&ziel) {
                     Ok(true) => {
-                        self.melden(format!("Leere Welt in '{}' angelegt.", ziel.display()), false);
+                        self.melden(tf!("Leere Welt in '{}' angelegt.", ziel.display()), false);
                         oeffnen = Some(ziel);
                     }
                     Ok(false) => {
-                        self.melden("Dort gibt es schon eine Welt – sie wird geöffnet.", false);
+                        self.melden(t!("Dort gibt es schon eine Welt – sie wird geöffnet."), false);
                         oeffnen = Some(ziel);
                     }
-                    Err(e) => self.ladefehler = Some(format!("Die Welt konnte nicht angelegt werden: {e}")),
+                    Err(e) => self.ladefehler = Some(tf!("Die Welt konnte nicht angelegt werden: {e}")),
                 }
             }
         });
         ui.add_space(6.0);
-        ui.label(egui::RichText::new("Die Welt liegt auf einem Server?").strong());
+        ui.label(egui::RichText::new(t!("Die Welt liegt auf einem Server?")).strong());
         ui.horizontal(|ui| {
-            if ui.button("🌐 Mit einem Server verbinden").clicked() {
+            if ui.button(t!("🌐 Mit einem Server verbinden")).clicked() {
                 self.server_fenster.offen = true;
                 self.server_fenster.anderen_zeigen();
             }
-            ui.label(egui::RichText::new("Einmal verbunden, steht die Welt danach oben in der Liste – mit gemerktem Schlüssel.").weak());
+            ui.label(egui::RichText::new(t!("Einmal verbunden, steht die Welt danach oben in der Liste – mit gemerktem Schlüssel.")).weak());
         });
         if let Some(p) = oeffnen {
             self.welt_oeffnen(p);
@@ -323,6 +346,7 @@ impl App {
 
     fn laden(&mut self) {
         let ordner = PathBuf::from(self.ordner_eingabe.trim());
+        welt::weltsprache_lesen(&ordner);
         // Inhalte und Befehle (Fehler darin hindern nicht am Bearbeiten der Räume)
         let merken = self.inhalte.as_ref().map(|i| i.auswahl_merken());
         let mut inhalte = Inhalte::laden(&ordner);
@@ -338,7 +362,7 @@ impl App {
         self.befehlswerk = match Befehlswerk::laden(&ordner) {
             Ok(b) => Some(b),
             Err(e) => {
-                self.melden(format!("Befehle konnten nicht geladen werden: {e}"), true);
+                self.melden(tf!("Befehle konnten nicht geladen werden: {e}"), true);
                 None
             }
         };
@@ -380,7 +404,7 @@ impl App {
                 self.probleme = self.alle_probleme();
                 self.weltliste.eintragen(&ordner);
                 let n = self.welt().raeume.len();
-                self.melden(format!("{n} Räume aus '{}' geladen.", ordner.display()), false);
+                self.melden(tf!("{n} Räume aus '{}' geladen.", ordner.display()), false);
             }
             Err(e) => {
                 self.welt = None;
@@ -528,9 +552,9 @@ impl App {
         match ergebnis {
             Ok(dateien) => {
                 let text = if dateien.is_empty() {
-                    "Nichts zu speichern.".to_string()
+                    t!("Nichts zu speichern.").to_string()
                 } else {
-                    format!("Gespeichert: {}", dateien.join(", "))
+                    tf!("Gespeichert: {}", dateien.join(", "))
                 };
                 let auswahl = self.auswahl.clone();
                 self.laden();
@@ -538,7 +562,7 @@ impl App {
                 self.id_eingabe = self.auswahl.clone().unwrap_or_default();
                 self.melden(text, false);
             }
-            Err(e) => self.melden(format!("Speichern fehlgeschlagen: {e}"), true),
+            Err(e) => self.melden(tf!("Speichern fehlgeschlagen: {e}"), true),
         }
     }
 
@@ -563,7 +587,7 @@ impl App {
     /// Neuen Raum an (x, y) auf der aktuellen Karte/Ebene anlegen.
     fn raum_anlegen(&mut self, x: i32, y: i32, verbinden_mit: Option<String>) {
         if self.welt().raum_bei(&self.karte, x, y, self.ebene).is_some() {
-            self.melden("Dort ist schon ein Raum.", true);
+            self.melden(t!("Dort ist schon ein Raum."), true);
             return;
         }
         self.merken();
@@ -583,7 +607,7 @@ impl App {
             .unwrap_or_else(|| "raeume/neu.toml".into());
         let r = Raum {
             id: id.clone(),
-            name: "Ein neuer Raum".into(),
+            name: welt::in_weltsprache(|| t!("Ein neuer Raum").into()),
             x,
             y,
             z: self.ebene,
@@ -606,7 +630,7 @@ impl App {
         }
         self.waehlen(Some(id.clone()));
         self.nach_aenderung();
-        self.melden(format!("Raum '{id}' angelegt."), false);
+        self.melden(tf!("Raum '{id}' angelegt."), false);
     }
 
     fn verbinden(&mut self, von: &str, nach: &str) {
@@ -624,25 +648,25 @@ impl App {
             Some("rein")
         };
         let Some(ri) = ri else {
-            self.melden("Keine passende Richtung gefunden.", true);
+            self.melden(t!("Keine passende Richtung gefunden."), true);
             return;
         };
         if let Some(z) = a.ausgaenge.get(ri) {
-            self.melden(format!("'{von}' hat schon einen Ausgang {ri} (nach '{z}'). Erst im Eigenschaftsfeld ändern."), true);
+            self.melden(tf!("'{von}' hat schon einen Ausgang {} (nach '{z}'). Erst im Eigenschaftsfeld ändern.", begriff(ri)), true);
             return;
         }
         self.merken();
         self.welt_mut().verbinden(von, ri, nach);
         self.nach_aenderung();
-        let mut text = format!("Verbunden: {von} –{ri}➡ {nach}");
+        let mut text = tf!("Verbunden: {von} –{}➡ {nach}", begriff(ri));
         if !welt::passt_zur_lage(self.welt(), &a, ri, nach) {
-            text += "  (Achtung: liegt nicht direkt daneben – im Spiel fehlt die Linie auf der Karte)";
+            text += t!("  (Achtung: liegt nicht direkt daneben – im Spiel fehlt die Linie auf der Karte)");
         }
         if self.welt().beidseitig {
             if let Some(anders) = b.ausgaenge.get(welt::gegenteil(ri)).filter(|z| *z != von) {
-                text += &format!(
+                text += &tf!(
                     "  (Achtung: '{nach}' hat {} schon nach '{anders}', darum gibt es keinen Rückweg)",
-                    welt::gegenteil(ri)
+                    begriff(welt::gegenteil(ri))
                 );
             }
         }
@@ -656,7 +680,7 @@ impl App {
             self.waehlen(None);
         }
         self.nach_aenderung();
-        self.melden(format!("Raum '{id}' gelöscht."), false);
+        self.melden(tf!("Raum '{id}' gelöscht."), false);
     }
 
     fn engine_pruefen(&mut self) {
@@ -678,7 +702,7 @@ impl App {
                     t += &String::from_utf8_lossy(&o.stderr);
                     t
                 }
-                Err(e) => format!(
+                Err(e) => tf!(
                     "Konnte '{}' nicht starten: {e}\n\nLege rmeditor neben das Programm rmengine oder installiere rmengine.",
                     programm.display()
                 ),
@@ -686,7 +710,7 @@ impl App {
             *e2.lock().unwrap() = Some(text);
         });
         self.engine = Some(ergebnis);
-        self.engine_ausgabe = Some("Prüfe …".into());
+        self.engine_ausgabe = Some(t!("Prüfe …").into());
     }
 }
 
@@ -775,7 +799,7 @@ impl eframe::App for App {
                 _ => match self.befehlswerk.as_mut() {
                     Some(b) => bereiche::befehle_liste(ui, b, &mut self.befehl_auswahl, &mut self.bereich_suche),
                     None => {
-                        ui.label("Die Befehle konnten nicht geladen werden (siehe Meldung unten).");
+                        ui.label(t!("Die Befehle konnten nicht geladen werden (siehe Meldung unten)."));
                     }
                 },
             });
@@ -814,11 +838,11 @@ impl eframe::App for App {
                 egui::ScrollArea::vertical().show(ui, |ui| self.eigenschaften(ui));
             } else {
                 ui.add_space(12.0);
-                ui.label(egui::RichText::new("Kein Raum ausgewählt.").strong());
+                ui.label(egui::RichText::new(t!("Kein Raum ausgewählt.")).strong());
                 ui.add_space(6.0);
-                ui.label("Klicke auf einen Raum, um ihn zu bearbeiten, oder doppelklicke auf ein leeres Feld, um einen neuen Raum anzulegen.");
+                ui.label(t!("Klicke auf einen Raum, um ihn zu bearbeiten, oder doppelklicke auf ein leeres Feld, um einen neuen Raum anzulegen."));
                 ui.add_space(6.0);
-                ui.label(egui::RichText::new("Mehr unter ❓ Hilfe.").weak());
+                ui.label(egui::RichText::new(t!("Mehr unter ❓ Hilfe.")).weak());
             }
         });
         egui::CentralPanel::default().frame(egui::Frame::NONE).show(ui, |ui| {
@@ -838,28 +862,28 @@ impl App {
     fn netz_fenster(&mut self, ctx: &egui::Context) {
         if self.welten_fenster && self.welt.is_some() {
             let mut offen = true;
-            egui::Window::new("🌍 Welten").open(&mut offen).min_width(680.0).default_width(720.0).collapsible(false).show(ctx, |ui| {
+            egui::Window::new(t!("🌍 Welten")).open(&mut offen).min_width(680.0).default_width(720.0).collapsible(false).show(ctx, |ui| {
                 self.welten_auswahl(ui);
             });
             self.welten_fenster &= offen;
         }
         if let Some(pfad) = self.wechsel_fragen.clone() {
-            egui::Window::new("Ungespeicherte Änderungen").collapsible(false).resizable(false).anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0]).show(ctx, |ui| {
-                ui.label(format!("Die aktuelle Welt hat ungespeicherte Änderungen.\nVor dem Wechsel zu '{}' speichern?", pfad.display()));
+            egui::Window::new(t!("Ungespeicherte Änderungen")).collapsible(false).resizable(false).anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0]).show(ctx, |ui| {
+                ui.label(tf!("Die aktuelle Welt hat ungespeicherte Änderungen.\nVor dem Wechsel zu '{}' speichern?", pfad.display()));
                 ui.horizontal(|ui| {
-                    if ui.button("Speichern und wechseln").clicked() {
+                    if ui.button(t!("Speichern und wechseln")).clicked() {
                         self.speichern();
                         self.wechsel_fragen = None;
                         if !self.geaendert() {
                             self.welt_oeffnen(pfad.clone());
                         }
                     }
-                    if ui.button("Verwerfen und wechseln").clicked() {
+                    if ui.button(t!("Verwerfen und wechseln")).clicked() {
                         self.wechsel_fragen = None;
                         self.welt = None;
                         self.welt_oeffnen(pfad.clone());
                     }
-                    if ui.button("Abbrechen").clicked() {
+                    if ui.button(t!("Abbrechen")).clicked() {
                         self.wechsel_fragen = None;
                     }
                 });
@@ -892,9 +916,9 @@ impl App {
 
 impl App {
     fn startseite(&mut self, ui: &mut egui::Ui) {
-        ui.heading("RMengine – Welteditor");
+        ui.heading(t!("RMengine – Welteditor"));
         ui.add_space(4.0);
-        ui.label("Welche Welt möchtest du bearbeiten?");
+        ui.label(t!("Welche Welt möchtest du bearbeiten?"));
         if let Some(f) = &self.ladefehler {
             ui.add_space(8.0);
             ui.colored_label(Color32::from_rgb(240, 110, 110), f);
@@ -902,7 +926,7 @@ impl App {
         ui.add_space(8.0);
         self.welten_auswahl(ui);
         ui.add_space(12.0);
-        if ui.button("⟳ Nach Updates suchen").clicked() {
+        if ui.button(t!("⟳ Nach Updates suchen")).clicked() {
             self.update_fenster.oeffnen(ui.ctx());
         }
     }
@@ -940,7 +964,7 @@ impl App {
     fn oben(&mut self, ui: &mut egui::Ui) {
         egui::Panel::top("oben").show(ui, |ui| {
             ui.horizontal(|ui| {
-                for (b, name) in [(Bereich::Raeume, "🗺 Räume"), (Bereich::Inhalte, "📚 Inhalte"), (Bereich::Befehle, "⌨ Befehle"), (Bereich::Skripte, "📜 Skripte")] {
+                for (b, name) in [(Bereich::Raeume, t!("🗺 Räume")), (Bereich::Inhalte, t!("📚 Inhalte")), (Bereich::Befehle, t!("⌨ Befehle")), (Bereich::Skripte, t!("📜 Skripte"))] {
                     if ui.selectable_label(self.bereich == b, egui::RichText::new(name).strong()).clicked() && self.bereich != b {
                         self.bereich = b;
                         self.bereich_suche.clear();
@@ -948,11 +972,11 @@ impl App {
                 }
                 ui.separator();
                 let geaendert = self.geaendert();
-                let text = if geaendert { "💾 Speichern*" } else { "💾 Speichern" };
-                if ui.add_enabled(geaendert, egui::Button::new(text)).on_hover_text("Strg+S").clicked() {
+                let text = if geaendert { t!("💾 Speichern*") } else { t!("💾 Speichern") };
+                if ui.add_enabled(geaendert, egui::Button::new(text)).on_hover_text(t!("Strg+S")).clicked() {
                     self.speichern();
                 }
-                if ui.button("⟳ Neu laden").on_hover_text("Dateien neu einlesen").clicked() {
+                if ui.button(t!("⟳ Neu laden")).on_hover_text(t!("Dateien neu einlesen")).clicked() {
                     if geaendert {
                         self.neu_laden_fragen = true;
                     } else {
@@ -960,16 +984,16 @@ impl App {
                     }
                 }
                 ui.separator();
-                if ui.add_enabled(!self.rueckgaengig.is_empty(), egui::Button::new("↺")).on_hover_text("Rückgängig (Strg+Z)").clicked() {
+                if ui.add_enabled(!self.rueckgaengig.is_empty(), egui::Button::new("↺")).on_hover_text(t!("Rückgängig (Strg+Z)")).clicked() {
                     self.rueckgaengig_machen();
                 }
-                if ui.add_enabled(!self.wiederholen.is_empty(), egui::Button::new("↻")).on_hover_text("Wiederholen (Strg+Y)").clicked() {
+                if ui.add_enabled(!self.wiederholen.is_empty(), egui::Button::new("↻")).on_hover_text(t!("Wiederholen (Strg+Y)")).clicked() {
                     self.wiederholen_machen();
                 }
                 ui.separator();
                 let fehler = self.probleme.iter().filter(|p| p.fehler).count();
                 let warn = self.probleme.len() - fehler;
-                let text = format!("⚠ {fehler} Fehler, {warn} Hinweise");
+                let text = tf!("⚠ {fehler} Fehler, {warn} Hinweise");
                 let farbe = if fehler > 0 {
                     Color32::from_rgb(240, 110, 110)
                 } else if warn > 0 {
@@ -980,7 +1004,7 @@ impl App {
                 if ui.add(egui::Button::new(egui::RichText::new(text).color(farbe))).clicked() {
                     self.zeige_probleme = !self.zeige_probleme;
                 }
-                if ui.button("▶ Mit Engine prüfen").on_hover_text("Startet 'rmengine --pruefen' für den gespeicherten Stand").clicked() {
+                if ui.button(t!("▶ Mit Engine prüfen")).on_hover_text(t!("Startet 'rmengine --pruefen' für den gespeicherten Stand")).clicked() {
                     self.engine_pruefen();
                 }
                 ui.separator();
@@ -989,13 +1013,13 @@ impl App {
                 let kurz = if teile.len() > 3 { format!("…/{}", teile[teile.len() - 3..].join("/")) } else { self.ordner_eingabe.clone() };
                 ui.label(egui::RichText::new(kurz).weak()).on_hover_text(&self.ordner_eingabe);
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.button("❓ Hilfe").clicked() {
+                    if ui.button(t!("❓ Hilfe")).clicked() {
                         self.zeige_hilfe = !self.zeige_hilfe;
                     }
-                    if ui.button("⟳ Updates").on_hover_text("Nach einer neuen Version suchen").clicked() {
+                    if ui.button(t!("⟳ Updates")).on_hover_text(t!("Nach einer neuen Version suchen")).clicked() {
                         self.update_fenster.oeffnen(ui.ctx());
                     }
-                    if ui.button("🌍 Welten").on_hover_text("Eine andere Welt öffnen oder eine neue anlegen").clicked() {
+                    if ui.button(t!("🌍 Welten")).on_hover_text(t!("Eine andere Welt öffnen oder eine neue anlegen")).clicked() {
                         self.welten_fenster = !self.welten_fenster;
                     }
                     let server = Arbeitskopie::zu_datenordner(Path::new(self.ordner_eingabe.trim()));
@@ -1003,7 +1027,7 @@ impl App {
                         Some((_, k)) => format!("🌐 {}", k.adresse),
                         None => "🌐 Server".to_string(),
                     };
-                    if ui.button(text).on_hover_text("Fernwartung: Welt von einem Server holen und wieder hochladen").clicked() {
+                    if ui.button(text).on_hover_text(t!("Fernwartung: Welt von einem Server holen und wieder hochladen")).clicked() {
                         self.server_fenster.offen = !self.server_fenster.offen;
                     }
                 });
@@ -1017,11 +1041,11 @@ impl App {
             ui.horizontal(|ui| {
                 if self.oberwelt_ansicht {
                     let pos = self.ow_maus.map_or("–".to_string(), |(x, y)| format!("x = {x}, y = {y}   (ow:{x}:{y})"));
-                    ui.label(format!("Oberwelt   Maus: {pos}   Zoom: {:.0} %", self.ow_zoom * 100.0));
+                    ui.label(tf!("Oberwelt   Maus: {pos}   Zoom: {:.0} %", self.ow_zoom * 100.0));
                 } else {
-                ui.label(format!(
+                ui.label(tf!(
                     "Karte: {}   Ebene: {}   Zoom: {:.0} %",
-                    if self.karte.is_empty() { "Hauptkarte" } else { &self.karte },
+                    if self.karte.is_empty() { t!("Hauptkarte") } else { &self.karte },
                     self.ebene,
                     self.zoom * 100.0
                 ));
@@ -1043,20 +1067,20 @@ impl App {
 
     fn links(&mut self, ui: &mut egui::Ui) {
         ui.add_space(4.0);
-        ui.strong("Karte");
+        ui.strong(t!("Karte"));
         let karten = self.welt().karten();
         egui::ComboBox::from_id_salt("karte")
             .width(200.0)
             .selected_text(if self.oberwelt_ansicht {
-                "🌍 Oberwelt".to_string()
+                t!("🌍 Oberwelt").to_string()
             } else if self.karte.is_empty() {
-                "Hauptkarte".to_string()
+                t!("Hauptkarte").to_string()
             } else {
                 self.karte.clone()
             })
             .show_ui(ui, |ui| {
                 for k in karten {
-                    let name = if k.is_empty() { "Hauptkarte".to_string() } else { k.clone() };
+                    let name = if k.is_empty() { t!("Hauptkarte").to_string() } else { k.clone() };
                     if ui.selectable_label(!self.oberwelt_ansicht && self.karte == k, name).clicked() {
                         self.karte = k;
                         self.kamera = Vec2::ZERO;
@@ -1064,23 +1088,23 @@ impl App {
                     }
                 }
                 if self.welt.as_ref().is_some_and(|w| w.oberwelt.is_some())
-                    && ui.selectable_label(self.oberwelt_ansicht, "🌍 Oberwelt (karte.txt)").clicked()
+                    && ui.selectable_label(self.oberwelt_ansicht, t!("🌍 Oberwelt (karte.txt)")).clicked()
                 {
                     self.oberwelt_ansicht = true;
                 }
             });
         if self.oberwelt_ansicht {
             ui.add_space(6.0);
-            ui.label(egui::RichText::new("Koordinaten wie in oberwelt.toml:\nx = Spalte, y = Zeile (ab 1).").weak());
+            ui.label(egui::RichText::new(t!("Koordinaten wie in oberwelt.toml:\nx = Spalte, y = Zeile (ab 1).")).weak());
         }
         if !self.oberwelt_ansicht {
         ui.add_space(6.0);
-        ui.strong("Ebene (z)");
+        ui.strong(t!("Ebene (z)"));
         ui.horizontal_wrapped(|ui| {
-            if ui.small_button("⏶").on_hover_text("Eine Ebene höher (Bild ↑)").clicked() {
+            if ui.small_button("⏶").on_hover_text(t!("Eine Ebene höher (Bild ↑)")).clicked() {
                 self.ebene += 1;
             }
-            if ui.small_button("⏷").on_hover_text("Eine Ebene tiefer (Bild ↓)").clicked() {
+            if ui.small_button("⏷").on_hover_text(t!("Eine Ebene tiefer (Bild ↓)")).clicked() {
                 self.ebene -= 1;
             }
             for e in self.welt().ebenen(&self.karte) {
@@ -1090,28 +1114,28 @@ impl App {
             }
         });
         ui.add_space(6.0);
-        ui.strong("Ziehen mit der Maus");
+        ui.strong(t!("Ziehen mit der Maus"));
         ui.horizontal(|ui| {
-            ui.selectable_value(&mut self.werkzeug_verbinden, false, "✋ Verschieben");
-            ui.selectable_value(&mut self.werkzeug_verbinden, true, "🔗 Verbinden");
+            ui.selectable_value(&mut self.werkzeug_verbinden, false, t!("✋ Verschieben"));
+            ui.selectable_value(&mut self.werkzeug_verbinden, true, t!("🔗 Verbinden"));
         })
         .response
-        .on_hover_text("Verbinden: von einem Raum zu einem anderen ziehen legt einen Ausgang an.\nAuf ein leeres Feld ziehen legt dort einen neuen, verbundenen Raum an.\n(Shift + Ziehen verbindet immer.)");
+        .on_hover_text(t!("Verbinden: von einem Raum zu einem anderen ziehen legt einen Ausgang an.\nAuf ein leeres Feld ziehen legt dort einen neuen, verbundenen Raum an.\n(Shift + Ziehen verbindet immer.)"));
         ui.add_space(6.0);
-        ui.checkbox(&mut self.auto_verbinden, "Neue Räume mit Auswahl verbinden")
-            .on_hover_text("Doppelklick neben den ausgewählten Raum legt einen Raum an und verbindet beide.");
+        ui.checkbox(&mut self.auto_verbinden, t!("Neue Räume mit Auswahl verbinden"))
+            .on_hover_text(t!("Doppelklick neben den ausgewählten Raum legt einen Raum an und verbindet beide."));
         }
         ui.separator();
 
-        ui.strong("Räume");
-        crate::kontext::feld(ui, egui::TextEdit::singleline(&mut self.suche).hint_text("🔍 Suchen …"));
+        ui.strong(t!("Räume"));
+        crate::kontext::feld(ui, egui::TextEdit::singleline(&mut self.suche).hint_text(t!("🔍 Suchen …")));
         let suche = self.suche.to_lowercase();
         let mut springen = None;
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             let mut gebiete: BTreeMap<&str, Vec<(&str, &str)>> = BTreeMap::new();
             for r in &self.welt().raeume {
                 if suche.is_empty() || r.id.contains(&suche) || r.name.to_lowercase().contains(&suche) {
-                    let g = if r.gebiet.is_empty() { "(ohne Gebiet)" } else { r.gebiet.as_str() };
+                    let g = if r.gebiet.is_empty() { t!("(ohne Gebiet)") } else { r.gebiet.as_str() };
                     gebiete.entry(g).or_default().push((r.id.as_str(), r.name.as_str()));
                 }
             }
@@ -1130,22 +1154,22 @@ impl App {
                     .default_open(!gross || !suche.is_empty())
                     .show(ui, |ui| {
                         if anzahl > raeume.len() {
-                            ui.label(egui::RichText::new(format!("… {} weitere – grenze mit der Suche ein.", anzahl - raeume.len())).weak().small());
+                            ui.label(egui::RichText::new(tf!("… {} weitere – grenze mit der Suche ein.", anzahl - raeume.len())).weak().small());
                         }
                         for (id, name) in raeume {
                             let gewaehlt = self.auswahl.as_deref() == Some(id.as_str());
                             let start = if self.welt().startraum == id { "★ " } else { "" };
                             let eintrag = ui.selectable_label(gewaehlt, format!("{start}{name}")).on_hover_text(&id);
                             eintrag.context_menu(|ui| {
-                                if ui.button("Hinspringen").clicked() {
+                                if ui.button(t!("Hinspringen")).clicked() {
                                     springen = Some(id.clone());
                                     ui.close();
                                 }
-                                if ui.button("📋 ID kopieren").clicked() {
+                                if ui.button(t!("📋 ID kopieren")).clicked() {
                                     ui.ctx().copy_text(id.clone());
                                     ui.close();
                                 }
-                                if ui.button("Name kopieren").clicked() {
+                                if ui.button(t!("Name kopieren")).clicked() {
                                     ui.ctx().copy_text(name.clone());
                                     ui.close();
                                 }
@@ -1177,11 +1201,11 @@ impl App {
         ui.horizontal(|ui| {
             ui.heading(&r.name);
             if self.welt().startraum == r.id {
-                ui.label(egui::RichText::new("★ Startraum").color(Color32::GOLD));
+                ui.label(egui::RichText::new(t!("★ Startraum")).color(Color32::GOLD));
             }
             if self.welt().wiederbelebung == r.id {
-                ui.label(egui::RichText::new("✚ Wiederbelebung").color(Color32::LIGHT_GREEN))
-                    .on_hover_text("Hier erwachen Spieler nach dem Tod ([kampf] wiederbelebung_raum in welt.toml).");
+                ui.label(egui::RichText::new(t!("✚ Wiederbelebung")).color(Color32::LIGHT_GREEN))
+                    .on_hover_text(t!("Hier erwachen Spieler nach dem Tod ([kampf] wiederbelebung_raum in welt.toml)."));
             }
         });
         ui.add_space(4.0);
@@ -1201,7 +1225,7 @@ impl App {
                                 app.wiederholen.clear();
                                 app.auswahl = Some(neu.clone());
                                 app.nach_aenderung();
-                                app.melden(format!("'{alt}' heißt jetzt '{neu}' (alle Verweise angepasst)."), false);
+                                app.melden(tf!("'{alt}' heißt jetzt '{neu}' (alle Verweise angepasst)."), false);
                             }
                             Err(e) => app.id_fehler = Some(e),
                         }
@@ -1217,7 +1241,7 @@ impl App {
             crate::kontext::feld(ui, egui::TextEdit::singleline(&mut r.name).desired_width(f32::INFINITY));
             ui.end_row();
 
-            ui.label("Gebiet");
+            ui.label(t!("Gebiet"));
             ui.horizontal(|ui| {
                 crate::kontext::feld(ui, egui::TextEdit::singleline(&mut r.gebiet).desired_width(150.0));
                 let gebiete = self.welt().gebiete();
@@ -1232,17 +1256,17 @@ impl App {
             });
             ui.end_row();
 
-            ui.label("Gelände");
+            ui.label(t!("Gelände"));
             let gelaende = self.welt().gelaende.clone();
             let anzeige = |id: &str| {
                 if id.is_empty() {
-                    "(keins)".to_string()
+                    t!("(keins)").to_string()
                 } else {
                     gelaende.get(id).map(|g| format!("{} – {}", g.name, id)).unwrap_or_else(|| format!("? {id}"))
                 }
             };
             egui::ComboBox::from_id_salt("gelaende").width(200.0).selected_text(anzeige(&r.gelaende)).show_ui(ui, |ui| {
-                ui.selectable_value(&mut r.gelaende, String::new(), "(keins)");
+                ui.selectable_value(&mut r.gelaende, String::new(), t!("(keins)"));
                 for (gid, g) in &gelaende {
                     ui.selectable_value(&mut r.gelaende, gid.clone(), format!("{} {} – {}", g.symbol, g.name, gid));
                 }
@@ -1252,19 +1276,19 @@ impl App {
             ui.label("Symbol");
             ui.horizontal(|ui| {
                 ui.add_sized([30.0, 20.0], egui::TextEdit::singleline(&mut r.symbol).char_limit(1));
-                ui.label("Klammern");
+                ui.label(t!("Klammern"));
                 ui.add_sized([30.0, 20.0], egui::TextEdit::singleline(&mut r.klammern).char_limit(2))
-                    .on_hover_text("Kästchen auf der Stadtkarte, z.B. () oder []. Leer = vom Gelände.");
+                    .on_hover_text(t!("Kästchen auf der Stadtkarte, z.B. () oder []. Leer = vom Gelände."));
             });
             ui.end_row();
 
-            ui.label("Farbe");
+            ui.label(t!("Farbe"));
             ui.horizontal(|ui| {
                 egui::ComboBox::from_id_salt("farbe")
                     .width(110.0)
-                    .selected_text(if r.farbe.is_empty() { "(Gelände)" } else { &r.farbe })
+                    .selected_text(if r.farbe.is_empty() { t!("(Gelände)") } else { &r.farbe })
                     .show_ui(ui, |ui| {
-                        ui.selectable_value(&mut r.farbe, String::new(), "(Gelände)");
+                        ui.selectable_value(&mut r.farbe, String::new(), t!("(Gelände)"));
                         for f in welt::FARBEN {
                             ui.selectable_value(&mut r.farbe, f.to_string(), egui::RichText::new(f).color(farbe(f)));
                         }
@@ -1283,12 +1307,12 @@ impl App {
             });
             ui.end_row();
 
-            ui.label("Karte");
-            crate::kontext::feld(ui, egui::TextEdit::singleline(&mut r.karte).hint_text("(Hauptkarte)").desired_width(150.0))
-                .on_hover_text("Eigene Karte, z.B. für das Innere eines Hauses. Leer = gemeinsame Karte.");
+            ui.label(t!("Karte"));
+            crate::kontext::feld(ui, egui::TextEdit::singleline(&mut r.karte).hint_text(t!("(Hauptkarte)")).desired_width(150.0))
+                .on_hover_text(t!("Eigene Karte, z.B. für das Innere eines Hauses. Leer = gemeinsame Karte."));
             ui.end_row();
 
-            ui.label("Datei");
+            ui.label(t!("Datei"));
             ui.horizontal(|ui| {
                 let dateien = self.welt().dateien.clone();
                 egui::ComboBox::from_id_salt("datei").width(170.0).selected_text(&r.datei).show_ui(ui, |ui| {
@@ -1296,10 +1320,10 @@ impl App {
                         ui.selectable_value(&mut r.datei, d.clone(), d);
                     }
                 });
-                ui.menu_button("Neu…", |ui| {
-                    ui.label("Neue Datei (relativ zum Datenordner):");
+                ui.menu_button(t!("Neu…"), |ui| {
+                    ui.label(t!("Neue Datei (relativ zum Datenordner):"));
                     crate::kontext::feld(ui, egui::TextEdit::singleline(&mut self.neue_datei).hint_text("raeume/burg.toml"));
-                    if ui.button("Raum dorthin verschieben").clicked() {
+                    if ui.button(t!("Raum dorthin verschieben")).clicked() {
                         let mut d = self.neue_datei.trim().replace('\\', "/");
                         if !d.is_empty() {
                             if !d.ends_with(".toml") {
@@ -1320,15 +1344,15 @@ impl App {
         });
 
         ui.add_space(8.0);
-        ui.strong("Beschreibung");
+        ui.strong(t!("Beschreibung"));
         crate::kontext::feld(
             ui,
             egui::TextEdit::multiline(&mut r.beschreibung)
                 .desired_rows(6)
                 .desired_width(f32::INFINITY)
-                .hint_text("Was sieht man hier? Farben: {gruen}Text{/}"),
+                .hint_text(t!("Was sieht man hier? Farben: {gruen}Text{/}")),
         );
-        egui::CollapsingHeader::new(if r.beschreibung_nacht.is_empty() { "Bei Nacht (leer = wie am Tag)" } else { "Bei Nacht (eigene Beschreibung)" })
+        egui::CollapsingHeader::new(if r.beschreibung_nacht.is_empty() { t!("Bei Nacht (leer = wie am Tag)") } else { t!("Bei Nacht (eigene Beschreibung)") })
             .id_salt("nacht")
             .show(ui, |ui| {
                 crate::kontext::feld(
@@ -1336,29 +1360,29 @@ impl App {
                     egui::TextEdit::multiline(&mut r.beschreibung_nacht)
                         .desired_rows(4)
                         .desired_width(f32::INFINITY)
-                        .hint_text("So sieht der Raum nachts aus (mit Tag und Nacht in Welt → Zeit)."),
+                        .hint_text(t!("So sieht der Raum nachts aus (mit Tag und Nacht in Welt → Zeit).")),
                 );
             });
         ui.horizontal(|ui| {
-            ui.label("Drinnen oder draußen:");
+            ui.label(t!("Drinnen oder draußen:"));
             let text = match r.drinnen {
-                None => "wie das Gelände",
-                Some(true) => "drinnen (kein Wetter)",
-                Some(false) => "draußen",
+                None => t!("wie das Gelände"),
+                Some(true) => t!("drinnen (kein Wetter)"),
+                Some(false) => t!("draußen"),
             };
             egui::ComboBox::from_id_salt("drinnen").selected_text(text).show_ui(ui, |ui| {
-                ui.selectable_value(&mut r.drinnen, None, "wie das Gelände");
-                ui.selectable_value(&mut r.drinnen, Some(true), "drinnen (kein Wetter)");
-                ui.selectable_value(&mut r.drinnen, Some(false), "draußen");
+                ui.selectable_value(&mut r.drinnen, None, t!("wie das Gelände"));
+                ui.selectable_value(&mut r.drinnen, Some(true), t!("drinnen (kein Wetter)"));
+                ui.selectable_value(&mut r.drinnen, Some(false), t!("draußen"));
             });
         });
 
         ui.add_space(8.0);
-        ui.strong("Ausgänge");
+        ui.strong(t!("Ausgänge"));
         let alle = self.welt().alle_ausgaenge(&r.id);
         egui::Grid::new("ausgaenge").num_columns(3).spacing([6.0, 3.0]).show(ui, |ui| {
             for ri in RICHTUNGEN {
-                ui.label(ri);
+                ui.label(begriff(ri));
                 let mut ziel = r.ausgaenge.get(ri).cloned().unwrap_or_default();
                 let auto = alle.get(ri).filter(|(_, a)| *a).map(|(z, _)| z.clone());
                 let bekannt = ziel.is_empty() || self.welt().ziel_gueltig(&ziel);
@@ -1379,7 +1403,7 @@ impl App {
                 }
                 let sprung = r.ausgaenge.get(ri).cloned().or(auto).filter(|z| self.welt().index(z).is_some());
                 if let Some(z) = sprung {
-                    if ui.small_button("➡").on_hover_text(format!("Zu '{z}' springen")).clicked() {
+                    if ui.small_button("➡").on_hover_text(tf!("Zu '{z}' springen")).clicked() {
                         aktion = Some(Box::new(move |app: &mut App| app.hinspringen(&z)));
                     }
                 } else {
@@ -1389,13 +1413,13 @@ impl App {
             }
         });
         if self.welt().beidseitig {
-            ui.label(egui::RichText::new("Grau = Rückweg, den die Engine automatisch anlegt.").small().weak());
+            ui.label(egui::RichText::new(t!("Grau = Rückweg, den die Engine automatisch anlegt.")).small().weak());
         }
 
         ui.add_space(8.0);
-        ui.strong("Sinne");
+        ui.strong(t!("Sinne"));
         egui::Grid::new("sinne").num_columns(2).spacing([8.0, 4.0]).show(ui, |ui| {
-            for (name, feld) in [("Geruch", &mut r.geruch), ("Geräusch", &mut r.geraeusch), ("Gefühl", &mut r.gefuehl)] {
+            for (name, feld) in [(t!("Geruch"), &mut r.geruch), (t!("Geräusch"), &mut r.geraeusch), (t!("Gefühl"), &mut r.gefuehl)] {
                 ui.label(name);
                 crate::kontext::feld(ui, egui::TextEdit::multiline(feld).desired_rows(1).desired_width(f32::INFINITY));
                 ui.end_row();
@@ -1404,16 +1428,16 @@ impl App {
 
         // Türen an den Ausgängen
         ui.add_space(8.0);
-        ui.strong("Türen");
+        ui.strong(t!("Türen"));
         if r.ausgaenge.is_empty() {
-            ui.label(egui::RichText::new("Erst Ausgänge anlegen.").weak());
+            ui.label(egui::RichText::new(t!("Erst Ausgänge anlegen.")).weak());
         }
         let richtungen: Vec<String> = r.ausgaenge.keys().cloned().collect();
         let schluessel_liste = self.welt().gegenstaende.clone();
         for ri in richtungen {
             let mut hat = r.tueren.contains_key(&ri);
             ui.horizontal(|ui| {
-                if ui.checkbox(&mut hat, format!("Tür nach {ri}")).changed() {
+                if ui.checkbox(&mut hat, tf!("Tür nach {}", begriff(&ri))).changed() {
                     if hat {
                         r.tueren.insert(ri.clone(), crate::welt::Tuer::default());
                     } else {
@@ -1424,27 +1448,27 @@ impl App {
             if let Some(t) = r.tueren.get_mut(&ri) {
                 egui::Grid::new(format!("tuer_{ri}")).num_columns(2).spacing([8.0, 3.0]).show(ui, |ui| {
                     ui.label("  Name");
-                    crate::kontext::feld(ui, egui::TextEdit::singleline(&mut t.name).hint_text("die Tür, das Tor ...").desired_width(200.0));
+                    crate::kontext::feld(ui, egui::TextEdit::singleline(&mut t.name).hint_text(t!("die Tür, das Tor ...")).desired_width(200.0));
                     ui.end_row();
-                    ui.label("  Zustand");
+                    ui.label(t!("  Zustand"));
                     ui.horizontal(|ui| {
-                        ui.checkbox(&mut t.zu, "zu");
-                        ui.checkbox(&mut t.verschlossen, "verschlossen");
-                        ui.checkbox(&mut t.versteckt, "geheim").on_hover_text("Solange sie zu ist, sieht man den Ausgang von hier aus nicht (von drüben schon).");
+                        ui.checkbox(&mut t.zu, t!("zu"));
+                        ui.checkbox(&mut t.verschlossen, t!("verschlossen"));
+                        ui.checkbox(&mut t.versteckt, t!("geheim")).on_hover_text(t!("Solange sie zu ist, sieht man den Ausgang von hier aus nicht (von drüben schon)."));
                     });
                     ui.end_row();
-                    ui.label("  Schlüssel");
+                    ui.label(t!("  Schlüssel"));
                     egui::ComboBox::from_id_salt(format!("schluessel_{ri}"))
-                        .selected_text(if t.schluessel.is_empty() { "(kein Schloss)".to_string() } else { t.schluessel.clone() })
+                        .selected_text(if t.schluessel.is_empty() { t!("(kein Schloss)").to_string() } else { t.schluessel.clone() })
                         .show_ui(ui, |ui| {
-                            ui.selectable_value(&mut t.schluessel, String::new(), "(kein Schloss)");
+                            ui.selectable_value(&mut t.schluessel, String::new(), t!("(kein Schloss)"));
                             for g in &schluessel_liste {
                                 ui.selectable_value(&mut t.schluessel, g.clone(), g);
                             }
                         });
                     ui.end_row();
-                    ui.label("  Beschreibung");
-                    crate::kontext::feld(ui, egui::TextEdit::singleline(&mut t.beschreibung).hint_text("für \"schau tuer\"").desired_width(f32::INFINITY));
+                    ui.label(t!("  Beschreibung"));
+                    crate::kontext::feld(ui, egui::TextEdit::singleline(&mut t.beschreibung).hint_text(t!("für \"schau tuer\"")).desired_width(f32::INFINITY));
                     ui.end_row();
                 });
             }
@@ -1452,11 +1476,11 @@ impl App {
 
         // Skript für diesen Raum
         ui.add_space(8.0);
-        egui::CollapsingHeader::new(if r.skript.trim().is_empty() { "Skript (Lua)" } else { "Skript (Lua) – vorhanden" })
+        egui::CollapsingHeader::new(if r.skript.trim().is_empty() { t!("Skript (Lua)") } else { t!("Skript (Lua) – vorhanden") })
             .id_salt("raum_skript")
             .show(ui, |ui| {
                 ui.label(
-                    egui::RichText::new("Befehle gelten nur in diesem Raum, Ereignisse wie bei_betreten(function(s, raum) ... end) beziehen sich auf ihn. Mehr im Bereich 📜 Skripte (Spickzettel).")
+                    egui::RichText::new(t!("Befehle gelten nur in diesem Raum, Ereignisse wie bei_betreten(function(s, raum) ... end) beziehen sich auf ihn. Mehr im Bereich 📜 Skripte (Spickzettel)."))
                         .weak()
                         .small(),
                 );
@@ -1469,15 +1493,15 @@ impl App {
         ui.add_space(8.0);
         let w = self.welt();
         let (gg, mo, np, bi) = (w.gegenstaende.clone(), w.monster.clone(), w.npcs.clone(), w.bibliothek.clone());
-        liste_bearbeiten(ui, "Gegenstände", "gegenstaende", &mut r.gegenstaende, &gg, true);
+        liste_bearbeiten(ui, &crate::schema::gross("Gegenstände"), "gegenstaende", &mut r.gegenstaende, &gg, true);
         liste_bearbeiten(ui, "Monster", "monster", &mut r.monster, &mo, true);
         liste_bearbeiten(ui, "NPCs", "npcs", &mut r.npcs, &np, false);
-        liste_bearbeiten(ui, "Bibliothek (nutzt)", "nutzt", &mut r.nutzt, &bi, false);
+        liste_bearbeiten(ui, t!("Bibliothek (nutzt)"), "nutzt", &mut r.nutzt, &bi, false);
 
         if r.details > 0 {
             ui.add_space(6.0);
             ui.label(
-                egui::RichText::new(format!(
+                egui::RichText::new(tf!(
                     "{} Detail(s) in der Datei – bleiben beim Speichern erhalten (im Texteditor bearbeiten).",
                     r.details
                 ))
@@ -1487,7 +1511,7 @@ impl App {
 
         ui.add_space(10.0);
         ui.horizontal(|ui| {
-            if self.welt().startraum != r.id && ui.button("★ Als Startraum").clicked() {
+            if self.welt().startraum != r.id && ui.button(t!("★ Als Startraum")).clicked() {
                 let id = r.id.clone();
                 aktion = Some(Box::new(move |app: &mut App| {
                     app.merken();
@@ -1495,7 +1519,7 @@ impl App {
                     app.nach_aenderung();
                 }));
             }
-            if self.welt().wiederbelebung != r.id && ui.button("✚ Als Wiederbelebungsort").clicked() {
+            if self.welt().wiederbelebung != r.id && ui.button(t!("✚ Als Wiederbelebungsort")).clicked() {
                 let id = r.id.clone();
                 aktion = Some(Box::new(move |app: &mut App| {
                     app.merken();
@@ -1503,7 +1527,7 @@ impl App {
                     app.nach_aenderung();
                 }));
             }
-            if ui.button("🗑 Löschen").clicked() {
+            if ui.button(t!("🗑 Löschen")).clicked() {
                 self.loeschen_fragen = Some(r.id.clone());
             }
         });
@@ -1742,7 +1766,7 @@ impl App {
                 let aus: Vec<String> = welt
                     .alle_ausgaenge_mit(&cache.verzeichnis, id)
                     .into_iter()
-                    .map(|(ri, (z, auto))| format!("{ri} ➡ {z}{}", if auto { " (auto)" } else { "" }))
+                    .map(|(ri, (z, auto))| format!("{} ➡ {z}{}", begriff(&ri), if auto { " (auto)" } else { "" }))
                     .collect();
                 let text = format!("{} ({})\n{}, {}, {}\n{}", r.name, r.id, r.x, r.y, r.z, aus.join("\n"));
                 resp.clone().on_hover_text_at_pointer(text);
@@ -1804,7 +1828,7 @@ impl App {
                     if let Some(r) = r {
                         if (r.x, r.y) != (fx, fy) {
                             if self.welt().raum_bei(&self.karte, fx, fy, self.ebene).is_some() {
-                                self.melden("Dort ist schon ein Raum.", true);
+                                self.melden(t!("Dort ist schon ein Raum."), true);
                             } else {
                                 self.merken();
                                 let i = self.welt().index(&id).unwrap();
@@ -1864,12 +1888,12 @@ impl App {
             match raum {
                 Some(id) => {
                     ui.label(egui::RichText::new(&id).strong());
-                    if ui.button("📋 ID kopieren").clicked() {
+                    if ui.button(t!("📋 ID kopieren")).clicked() {
                         ui.ctx().copy_text(id.clone());
                         ui.close();
                         return;
                     }
-                    if ui.button("★ Als Startraum festlegen").clicked() {
+                    if ui.button(t!("★ Als Startraum festlegen")).clicked() {
                         aktion = Some(Box::new(move |app: &mut App| {
                             app.merken();
                             app.welt_mut().startraum = id;
@@ -1878,7 +1902,7 @@ impl App {
                         ui.close();
                         return;
                     }
-                    if ui.button("✚ Als Wiederbelebungsort festlegen").clicked() {
+                    if ui.button(t!("✚ Als Wiederbelebungsort festlegen")).clicked() {
                         aktion = Some(Box::new(move |app: &mut App| {
                             app.merken();
                             app.welt_mut().wiederbelebung = id;
@@ -1897,7 +1921,7 @@ impl App {
                         .into_iter()
                         .collect();
                     if !nachbarn.is_empty() {
-                        ui.menu_button("✂ Verbindung trennen", |ui| {
+                        ui.menu_button(t!("✂ Verbindung trennen"), |ui| {
                             for n in nachbarn {
                                 if ui.button(&n).clicked() {
                                     let a = id.clone();
@@ -1905,20 +1929,20 @@ impl App {
                                         app.merken();
                                         app.welt_mut().trennen(&a, &n);
                                         app.nach_aenderung();
-                                        app.melden(format!("Verbindung {a} – {n} getrennt."), false);
+                                        app.melden(tf!("Verbindung {a} – {n} getrennt."), false);
                                     }));
                                     ui.close();
                                 }
                             }
                         });
                     }
-                    if ui.button("🗑 Löschen").clicked() {
+                    if ui.button(t!("🗑 Löschen")).clicked() {
                         self.loeschen_fragen = Some(id.clone());
                         ui.close();
                     }
                 }
                 None => {
-                    if ui.button(format!("➕ Neuer Raum hier ({fx}, {fy})")).clicked() {
+                    if ui.button(tf!("➕ Neuer Raum hier ({fx}, {fy})")).clicked() {
                         aktion = Some(Box::new(move |app: &mut App| app.raum_anlegen(fx, fy, None)));
                         ui.close();
                     }
@@ -1934,7 +1958,7 @@ impl App {
             painter.text(
                 rect.center(),
                 Align2::CENTER_CENTER,
-                "Auf dieser Ebene gibt es noch keine Räume.\nDoppelklick legt einen neuen Raum an.",
+                t!("Auf dieser Ebene gibt es noch keine Räume.\nDoppelklick legt einen neuen Raum an."),
                 FontId::proportional(16.0),
                 Color32::from_rgb(120, 125, 135),
             );
@@ -2074,21 +2098,21 @@ impl App {
                 match ow.zeichen(x, y) {
                     Some(c) => {
                         let f = ow.felder.get(&c);
-                        text += &format!("\n'{c}' {}", f.map_or("(nicht erklärt)".to_string(), |f| f.name.clone()));
+                        text += &format!("\n'{c}' {}", f.map_or(t!("(nicht erklärt)").to_string(), |f| f.name.clone()));
                         if !ow.begehbar(x, y) {
-                            text += "  – nicht begehbar";
+                            text += t!("  – nicht begehbar");
                         }
                     }
-                    None => text += "\n(leer)",
+                    None => text += t!("\n(leer)"),
                 }
                 for e in ow.eingaenge.iter().filter(|e| (e.x, e.y) == (x, y)) {
-                    text += &format!("\nEingang: {} ➡ {}", e.name, e.raum);
+                    text += &tf!("\nEingang: {} ➡ {}", e.name, e.raum);
                 }
                 for o in ow.orte.iter().filter(|o| (o.x, o.y) == (x, y)) {
-                    text += &format!("\nOrt: {}", o.name);
+                    text += &tf!("\nOrt: {}", o.name);
                 }
                 for (_, _, von) in ow_ziele.iter().filter(|(a, b, _)| (*a, *b) == (x, y)) {
-                    text += &format!("\nAusgang von {von}");
+                    text += &tf!("\nAusgang von {von}");
                 }
                 resp.clone().on_hover_text_at_pointer(text);
                 if resp.clicked() {
@@ -2133,60 +2157,60 @@ impl App {
     fn ow_feld_panel(&mut self, ui: &mut egui::Ui) {
         let Some(ow) = self.welt().oberwelt.clone() else { return };
         ui.add_space(4.0);
-        ui.heading(if ow.name.is_empty() { "Oberwelt".to_string() } else { ow.name.clone() });
-        ui.label(egui::RichText::new(format!("karte.txt: {} Spalten × {} Zeilen", ow.breite(), ow.hoehe())).weak());
+        ui.heading(if ow.name.is_empty() { t!("Oberwelt").to_string() } else { ow.name.clone() });
+        ui.label(egui::RichText::new(tf!("karte.txt: {} Spalten × {} Zeilen", ow.breite(), ow.hoehe())).weak());
         ui.add_space(4.0);
         ui.horizontal_wrapped(|ui| {
-            ui.colored_label(Color32::from_rgb(255, 210, 80), "■ Eingang");
-            ui.colored_label(Color32::from_rgb(120, 200, 255), "■ Ort");
-            ui.colored_label(Color32::from_rgb(230, 130, 255), "■ Ziel eines Raum-Ausgangs (ow:x:y)");
+            ui.colored_label(Color32::from_rgb(255, 210, 80), t!("■ Eingang"));
+            ui.colored_label(Color32::from_rgb(120, 200, 255), t!("■ Ort"));
+            ui.colored_label(Color32::from_rgb(230, 130, 255), t!("■ Ziel eines Raum-Ausgangs (ow:x:y)"));
         });
         ui.add_space(8.0);
         let Some((x, y)) = self.ow_auswahl else {
-            ui.label("Klicke auf ein Feld, um seine Koordinaten zu sehen.");
+            ui.label(t!("Klicke auf ein Feld, um seine Koordinaten zu sehen."));
             ui.add_space(6.0);
-            ui.label(egui::RichText::new("Mausrad = zoomen, Ziehen = verschieben.\nDie Koordinate unter der Maus steht unten in der Statuszeile und im Lineal.").weak());
+            ui.label(egui::RichText::new(t!("Mausrad = zoomen, Ziehen = verschieben.\nDie Koordinate unter der Maus steht unten in der Statuszeile und im Lineal.")).weak());
             return;
         };
         ui.label(egui::RichText::new(format!("x = {x}, y = {y}")).size(20.0).strong());
         let id = format!("ow:{x}:{y}");
         ui.horizontal(|ui| {
             ui.monospace(&id);
-            if ui.small_button("📋 Kopieren").clicked() {
+            if ui.small_button(t!("📋 Kopieren")).clicked() {
                 ui.ctx().copy_text(id.clone());
-                self.meldung = Some((format!("'{id}' kopiert."), false, 0.0));
+                self.meldung = Some((tf!("'{id}' kopiert."), false, 0.0));
             }
-            if ui.small_button("📋 x/y kopieren").on_hover_text("Für [[eingang]] oder [[ort]] in oberwelt.toml").clicked() {
+            if ui.small_button(t!("📋 x/y kopieren")).on_hover_text(t!("Für [[eingang]] oder [[ort]] in oberwelt.toml")).clicked() {
                 ui.ctx().copy_text(format!("x = {x}\ny = {y}"));
-                self.meldung = Some(("x/y kopiert.".into(), false, 0.0));
+                self.meldung = Some((t!("x/y kopiert.").into(), false, 0.0));
             }
         });
         ui.add_space(6.0);
         match ow.zeichen(x, y) {
             Some(c) => {
                 let f = ow.felder.get(&c);
-                ui.label(format!("Zeichen '{c}': {}", f.map_or("nicht in oberwelt.toml erklärt", |f| f.name.as_str())));
+                ui.label(tf!("Zeichen '{c}': {}", f.map_or(t!("nicht in oberwelt.toml erklärt"), |f| f.name.as_str())));
                 if ow.begehbar(x, y) {
-                    ui.label("begehbar");
+                    ui.label(t!("begehbar"));
                 } else {
-                    ui.colored_label(Color32::from_rgb(240, 110, 110), "nicht begehbar");
+                    ui.colored_label(Color32::from_rgb(240, 110, 110), t!("nicht begehbar"));
                 }
             }
             None => {
-                ui.label("Hier ist nichts (Leerzeichen oder außerhalb der Karte).");
+                ui.label(t!("Hier ist nichts (Leerzeichen oder außerhalb der Karte)."));
             }
         }
         for e in ow.eingaenge.iter().filter(|e| (e.x, e.y) == (x, y)) {
             ui.add_space(6.0);
-            ui.label(egui::RichText::new(format!("Eingang: {}", e.name)).strong());
+            ui.label(egui::RichText::new(tf!("Eingang: {}", e.name)).strong());
             let raum = e.raum.clone();
-            if ui.button(format!("➡ Zum Raum '{raum}'")).clicked() {
+            if ui.button(tf!("➡ Zum Raum '{raum}'")).clicked() {
                 self.hinspringen(&raum);
             }
         }
         for o in ow.orte.iter().filter(|o| (o.x, o.y) == (x, y)) {
             ui.add_space(6.0);
-            ui.label(egui::RichText::new(format!("Ort: {}", o.name)).strong());
+            ui.label(egui::RichText::new(tf!("Ort: {}", o.name)).strong());
         }
 
         // Ausgang eines Raums auf dieses Feld legen
@@ -2194,26 +2218,26 @@ impl App {
         ui.separator();
         match self.auswahl.clone().and_then(|a| self.welt().raum(&a).cloned()) {
             Some(r) if ow.begehbar(x, y) => {
-                ui.label(format!("Zuletzt gewählter Raum: {} ({})", r.name, r.id));
+                ui.label(tf!("Zuletzt gewählter Raum: {} ({})", r.name, r.id));
                 let aktuell = r.ausgaenge.get("raus").cloned();
                 if let Some(a) = &aktuell {
-                    ui.label(egui::RichText::new(format!("raus führt bisher zu '{a}'")).weak());
+                    ui.label(egui::RichText::new(tf!("raus führt bisher zu '{a}'")).weak());
                 }
                 if aktuell.as_deref() != Some(id.as_str())
-                    && ui.button(format!("🌍 Als Ausgang 'raus' von '{}' setzen", r.id)).clicked()
+                    && ui.button(tf!("🌍 Als Ausgang 'raus' von '{}' setzen", r.id)).clicked()
                 {
                     self.merken();
                     let i = self.welt().index(&r.id).unwrap();
                     self.welt_mut().raeume[i].ausgaenge.insert("raus".into(), id.clone());
                     self.nach_aenderung();
-                    self.melden(format!("'{}': raus ➡ {id}", r.id), false);
+                    self.melden(tf!("'{}': raus ➡ {id}", r.id), false);
                 }
             }
             Some(_) => {
-                ui.label(egui::RichText::new("Auf nicht begehbare Felder kann kein Ausgang führen.").weak());
+                ui.label(egui::RichText::new(t!("Auf nicht begehbare Felder kann kein Ausgang führen.")).weak());
             }
             None => {
-                ui.label(egui::RichText::new("Tipp: Wähle vorher einen Raum aus, dann kannst du hier seinen Ausgang 'raus' auf dieses Feld legen.").weak());
+                ui.label(egui::RichText::new(t!("Tipp: Wähle vorher einen Raum aus, dann kannst du hier seinen Ausgang 'raus' auf dieses Feld legen.")).weak());
             }
         }
     }
@@ -2226,9 +2250,9 @@ impl App {
         if self.zeige_probleme {
             let mut offen = true;
             let mut springen = None;
-            egui::Window::new("Prüfung").open(&mut offen).default_width(480.0).show(ctx, |ui| {
+            egui::Window::new(t!("Prüfung")).open(&mut offen).default_width(480.0).show(ctx, |ui| {
                 if self.probleme.is_empty() {
-                    ui.colored_label(Color32::from_rgb(120, 210, 120), "Keine Probleme gefunden.");
+                    ui.colored_label(Color32::from_rgb(120, 210, 120), t!("Keine Probleme gefunden."));
                 }
                 egui::ScrollArea::vertical().max_height(400.0).show(ui, |ui| {
                     for p in &self.probleme {
@@ -2252,9 +2276,9 @@ impl App {
 
         if let Some(text) = self.engine_ausgabe.clone() {
             let mut offen = true;
-            egui::Window::new("Prüfung durch rmengine").open(&mut offen).default_width(560.0).show(ctx, |ui| {
+            egui::Window::new(t!("Prüfung durch rmengine")).open(&mut offen).default_width(560.0).show(ctx, |ui| {
                 if self.geaendert() {
-                    ui.colored_label(Color32::from_rgb(230, 190, 90), "Hinweis: Es gibt ungespeicherte Änderungen. Geprüft wird der gespeicherte Stand.");
+                    ui.colored_label(Color32::from_rgb(230, 190, 90), t!("Hinweis: Es gibt ungespeicherte Änderungen. Geprüft wird der gespeicherte Stand."));
                 }
                 egui::ScrollArea::vertical().max_height(400.0).show(ui, |ui| {
                     ui.add(egui::Label::new(egui::RichText::new(text).monospace()).wrap());
@@ -2266,21 +2290,21 @@ impl App {
         }
 
         if self.zeige_hilfe {
-            egui::Window::new("Hilfe").open(&mut self.zeige_hilfe).default_width(420.0).show(ctx, |ui| {
-                ui.label(HILFE);
+            egui::Window::new(t!("Hilfe")).open(&mut self.zeige_hilfe).default_width(420.0).show(ctx, |ui| {
+                ui.label(if crate::sprache::en() { HILFE_ENGLISCH } else { HILFE });
             });
         }
 
         if let Some(id) = self.loeschen_fragen.clone() {
             let mut antwort = None;
             egui::Modal::new(egui::Id::unique("loeschen")).show(ctx, |ui| {
-                ui.heading("Raum löschen?");
-                ui.label(format!("'{id}' und alle Ausgänge dorthin werden entfernt. (Rückgängig mit Strg+Z)"));
+                ui.heading(t!("Raum löschen?"));
+                ui.label(tf!("'{id}' und alle Ausgänge dorthin werden entfernt. (Rückgängig mit Strg+Z)"));
                 ui.horizontal(|ui| {
-                    if ui.button("Löschen").clicked() {
+                    if ui.button(t!("Löschen")).clicked() {
                         antwort = Some(true);
                     }
-                    if ui.button("Abbrechen").clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
+                    if ui.button(t!("Abbrechen")).clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
                         antwort = Some(false);
                     }
                 });
@@ -2297,14 +2321,14 @@ impl App {
 
         if self.neu_laden_fragen {
             egui::Modal::new(egui::Id::unique("neuladen")).show(ctx, |ui| {
-                ui.heading("Neu laden?");
-                ui.label("Ungespeicherte Änderungen gehen verloren.");
+                ui.heading(t!("Neu laden?"));
+                ui.label(t!("Ungespeicherte Änderungen gehen verloren."));
                 ui.horizontal(|ui| {
-                    if ui.button("Verwerfen und neu laden").clicked() {
+                    if ui.button(t!("Verwerfen und neu laden")).clicked() {
                         self.neu_laden_fragen = false;
                         self.laden();
                     }
-                    if ui.button("Abbrechen").clicked() {
+                    if ui.button(t!("Abbrechen")).clicked() {
                         self.neu_laden_fragen = false;
                     }
                 });
@@ -2313,10 +2337,10 @@ impl App {
 
         if self.schliessen_fragen {
             egui::Modal::new(egui::Id::unique("schliessen")).show(ctx, |ui| {
-                ui.heading("Ungespeicherte Änderungen");
-                ui.label("Möchtest du vor dem Beenden speichern?");
+                ui.heading(t!("Ungespeicherte Änderungen"));
+                ui.label(t!("Möchtest du vor dem Beenden speichern?"));
                 ui.horizontal(|ui| {
-                    if ui.button("💾 Speichern und beenden").clicked() {
+                    if ui.button(t!("💾 Speichern und beenden")).clicked() {
                         self.speichern();
                         if !self.geaendert() {
                             self.darf_schliessen = true;
@@ -2324,11 +2348,11 @@ impl App {
                         }
                         self.schliessen_fragen = false;
                     }
-                    if ui.button("Verwerfen").clicked() {
+                    if ui.button(t!("Verwerfen")).clicked() {
                         self.darf_schliessen = true;
                         ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                     }
-                    if ui.button("Abbrechen").clicked() {
+                    if ui.button(t!("Abbrechen")).clicked() {
                         self.schliessen_fragen = false;
                     }
                 });
@@ -2361,7 +2385,7 @@ fn liste_bearbeiten(
         let mut weg = None;
         for (i, e) in liste.iter().enumerate() {
             let f = if bekannt.contains(e) { Color32::from_rgb(200, 200, 200) } else { Color32::from_rgb(240, 110, 110) };
-            if ui.add(egui::Button::new(egui::RichText::new(format!("{e} ✖")).color(f)).small()).on_hover_text("Entfernen").clicked() {
+            if ui.add(egui::Button::new(egui::RichText::new(format!("{e} ✖")).color(f)).small()).on_hover_text(t!("Entfernen")).clicked() {
                 weg = Some(i);
             }
         }
@@ -2378,7 +2402,7 @@ fn liste_bearbeiten(
                     }
                 }
                 if bekannt.is_empty() {
-                    ui.label("(keine vorhanden)");
+                    ui.label(t!("(keine vorhanden)"));
                 }
             });
         });
@@ -2438,3 +2462,45 @@ Tasten
 
 Beim Speichern bleiben Kommentare, Details und alles, was der Editor
 nicht kennt, in den TOML-Dateien erhalten.";
+
+const HILFE_ENGLISCH: &str = "\
+Map
+  • Click a room: select it
+  • Drag a room: move it
+  • Shift + drag a room: create an exit to another room
+    (release on an empty square = create a new room and connect it)
+  • Double-click an empty square: create a new room
+    (next to the selected room it is connected automatically)
+  • Right-click: menu (start room, disconnect, delete)
+  • Drag an empty area, or use the right/middle mouse button: move the map
+  • Mouse wheel: zoom
+  • Page Up / Page Down: change level
+
+Lines
+  grey = way in both directions
+  yellow with an arrow = one-way street
+  orange dashed = the target is not in the adjacent square in this direction
+                  (the engine then does not draw the connection)
+  ★ = start room, ✚ = revival room (right-click to set)
+  ⏶ ⏷ = exits up / down
+  🚪 = in / out (e.g. into a house with its own map)
+  🌍 = out to the overworld (from oberwelt.toml)
+  🔗 = exit to another level or map
+
+Overworld
+  Choose the 🌍 overworld on the left under “Map”. It shows karte.txt with all
+  squares, entrances (yellow), places (blue) and squares that exits of
+  rooms lead to (purple). The coordinate under the mouse is shown in the
+  ruler and in the status bar (x = column, y = row, from 1).
+  Clicking a square shows the details on the right: copy ow:x:y or set it as
+  the exit 'raus' (out) of the room selected last.
+
+Keys
+  Ctrl+S save, Ctrl+Z undo, Ctrl+Y redo,
+  Del delete, Esc clear selection
+
+When saving, comments, details and everything the editor does not
+know are kept in the TOML files.
+
+The names of fields and values in the TOML files are German;
+the editor shows the English meaning next to them.";

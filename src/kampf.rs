@@ -9,6 +9,7 @@
 //! `aufgeben` sofort – erwacht sie im Tempel. Verluste gibt es nur, wenn das
 //! in welt.toml unter [kampf] eingestellt ist.
 
+use sprache_makro::{t, tf};
 use crate::befehle;
 use crate::text::gross;
 use crate::welt::Welt;
@@ -28,17 +29,17 @@ pub enum Haltung {
 impl Haltung {
     pub fn aus_text(t: &str) -> Option<Haltung> {
         match crate::text::normalisieren(t).as_str() {
-            "angriffslustig" | "aggressiv" | "angriff" | "offensiv" => Some(Haltung::Angriffslustig),
-            "ausgewogen" | "normal" | "neutral" => Some(Haltung::Ausgewogen),
-            "defensiv" | "vorsichtig" | "verteidigung" => Some(Haltung::Defensiv),
+            "angriffslustig" | "aggressiv" | "aggressive" | "offensive" | "angriff" | "offensiv" => Some(Haltung::Angriffslustig),
+            "ausgewogen" | "balanced" | "normal" | "neutral" => Some(Haltung::Ausgewogen),
+            "defensiv" | "defensive" | "vorsichtig" | "verteidigung" => Some(Haltung::Defensiv),
             _ => None,
         }
     }
     pub fn name(self) -> &'static str {
         match self {
-            Haltung::Angriffslustig => "angriffslustig",
-            Haltung::Ausgewogen => "ausgewogen",
-            Haltung::Defensiv => "defensiv",
+            Haltung::Angriffslustig => t!("angriffslustig"),
+            Haltung::Ausgewogen => t!("ausgewogen"),
+            Haltung::Defensiv => t!("defensiv"),
         }
     }
     /// (eigener Schaden, erlittener Schaden, Trefferchance des Gegners)
@@ -55,12 +56,12 @@ impl Haltung {
 pub fn zustand(lp: i32, max: i32) -> &'static str {
     let p = if max > 0 { lp * 100 / max } else { 0 };
     match p {
-        100.. => "unverletzt",
-        76..=99 => "leicht verletzt",
-        51..=75 => "verletzt",
-        26..=50 => "schwer verletzt",
-        11..=25 => "sehr schwer verletzt",
-        _ => "dem Tode nahe",
+        100.. => t!("unverletzt"),
+        76..=99 => t!("leicht verletzt"),
+        51..=75 => t!("verletzt"),
+        26..=50 => t!("schwer verletzt"),
+        11..=25 => t!("sehr schwer verletzt"),
+        _ => t!("dem Tode nahe"),
     }
 }
 
@@ -161,7 +162,7 @@ pub fn angreifen(w: &mut Welt, sid: u64, mid: u64) {
     let Some(def) = w.monster.get(&mid).and_then(|m| w.d.monster.get(&m.def)) else { return };
     if !def.ist_angreifbar() {
         let name = gross(&def.name);
-        w.sende(sid, &format!("{name} ist friedlich. Hier wird nicht gekämpft."));
+        w.sende(sid, &tf!("{name} ist friedlich. Hier wird nicht gekämpft."));
         return;
     }
     // Skripte können den Angriff verhindern ("Der Wächter weicht geschickt aus ...")
@@ -177,8 +178,8 @@ pub fn angreifen(w: &mut Welt, sid: u64, mid: u64) {
         s.kampf_ziel = Some(mid);
     }
     verwickeln(w, sid, mid);
-    w.sende(sid, &format!("{{hellrot}}Du greifst {akk} an!{{/}}"));
-    w.sende_raum(&raum, &format!("{name} greift {akk} an!"), &[sid]);
+    w.sende(sid, &tf!("{{hellrot}}Du greifst {akk} an!{{/}}"));
+    w.sende_raum(&raum, &tf!("{name} greift {akk} an!"), &[sid]);
     if w.spieler[&sid].bereit_ab <= Instant::now() {
         crate::bereitschaft::auto_angriff(w, sid);
     }
@@ -191,31 +192,31 @@ pub fn ausweichen(w: &mut Welt, sid: u64) {
     let Some(s) = w.spieler.get_mut(&sid) else { return };
     if s.bereit_ab > jetzt {
         let rest = (s.bereit_ab - jetzt).as_secs_f64();
-        w.sende(sid, &format!("Du bist noch nicht bereit ({rest:.1} s)."));
+        w.sende(sid, &tf!("Du bist noch nicht bereit ({rest:.1} s)."));
         return;
     }
     if s.sp.ausdauer < kosten {
-        w.sende(sid, "Dafür bist du zu erschöpft.");
+        w.sende(sid, t!("Dafür bist du zu erschöpft."));
         return;
     }
     s.sp.ausdauer -= kosten;
     s.ausweichen_bis = Some(jetzt + Duration::from_millis(2500));
     s.bereit_ab = jetzt + Duration::from_millis(1500);
     let (name, raum) = (s.sp.name.clone(), s.sp.raum.clone());
-    w.sende(sid, "Du gehst in Deckung und achtest auf jede Bewegung.");
-    w.sende_raum(&raum, &format!("{name} duckt sich und weicht aus."), &[sid]);
+    w.sende(sid, t!("Du gehst in Deckung und achtest auf jede Bewegung."));
+    w.sende_raum(&raum, &tf!("{name} duckt sich und weicht aus."), &[sid]);
 }
 
 /// Fliehen: klappt nicht immer, dann verliert man Zeit.
 pub fn fliehen(w: &mut Welt, sid: u64) {
     if !im_kampf(w, sid) {
-        w.sende(sid, "Du kämpfst doch gar nicht.");
+        w.sende(sid, t!("Du kämpfst doch gar nicht."));
         return;
     }
     let jetzt = Instant::now();
     if w.spieler[&sid].bereit_ab > jetzt {
         let rest = (w.spieler[&sid].bereit_ab - jetzt).as_secs_f64();
-        w.sende(sid, &format!("Du bist noch nicht bereit ({rest:.1} s)."));
+        w.sende(sid, &tf!("Du bist noch nicht bereit ({rest:.1} s)."));
         return;
     }
     let raum = w.spieler[&sid].sp.raum.clone();
@@ -225,27 +226,27 @@ pub fn fliehen(w: &mut Welt, sid: u64) {
     let chance = (50 + (wert(w, sid, "geschick") - 10) * 3).clamp(20, 90);
     let mut rng = rand::thread_rng();
     let Some((richt, ziel)) = ausgaenge.choose(&mut rng).cloned() else {
-        w.sende(sid, "Es gibt keinen Ausweg!");
+        w.sende(sid, t!("Es gibt keinen Ausweg!"));
         return;
     };
     if rng.gen_range(0..100) >= chance {
         if let Some(s) = w.spieler.get_mut(&sid) {
             s.bereit_ab = jetzt + Duration::from_secs(2);
         }
-        w.sende(sid, "{hellrot}Du versuchst zu fliehen, aber dir wird der Weg abgeschnitten!{/}");
-        w.sende_raum(&raum, &format!("{name} versucht zu fliehen, kommt aber nicht weg."), &[sid]);
+        w.sende(sid, t!("{hellrot}Du versuchst zu fliehen, aber dir wird der Weg abgeschnitten!{/}"));
+        w.sende_raum(&raum, &tf!("{name} versucht zu fliehen, kommt aber nicht weg."), &[sid]);
         return;
     }
     kampf_beenden(w, sid);
-    w.sende_raum(&raum, &format!("{name} flieht Hals über Kopf!"), &[sid]);
+    w.sende_raum(&raum, &tf!("{name} flieht Hals über Kopf!"), &[sid]);
     if let Some(s) = w.spieler.get_mut(&sid) {
         s.sp.raum = ziel.clone();
         if !crate::oberwelt::ist_oberwelt(&ziel) {
             s.sp.besucht.insert(ziel.clone());
         }
     }
-    w.sende(sid, &format!("{{hellgelb}}Du fliehst nach {}!{{/}}", richt.anzeige()));
-    w.sende_raum(&ziel, &format!("{name} {} und ist völlig außer Atem.", richt.kommt()), &[sid]);
+    w.sende(sid, &tf!("{{hellgelb}}Du fliehst nach {}!{{/}}", richt.anzeige()));
+    w.sende_raum(&ziel, &tf!("{name} {} und ist völlig außer Atem.", richt.kommt()), &[sid]);
     befehle::raum_anzeigen(w, sid);
     crate::skripte::raumwechsel(w, sid, &raum, &ziel);
 }
@@ -258,32 +259,36 @@ pub fn einschaetzen(w: &Welt, sid: u64, mid: u64) {
     let stufe = w.spieler[&sid].sp.stufe as i32;
     let unterschied = def.stufe as i32 - stufe;
     let urteil = match unterschied {
-        i32::MIN..=-3 => "{hellgruen}ist kein Gegner für dich.{/}",
-        -2..=-1 => "{gruen}sollte leicht zu besiegen sein.{/}",
-        0 => "{gelb}ist dir ebenbürtig.{/}",
-        1..=2 => "{hellrot}ist stärker als du. Sei vorsichtig!{/}",
-        _ => "{rot}würde dich zerquetschen. Lauf!{/}",
+        i32::MIN..=-3 => t!("{hellgruen}ist kein Gegner für dich.{/}"),
+        -2..=-1 => t!("{gruen}sollte leicht zu besiegen sein.{/}"),
+        0 => t!("{gelb}ist dir ebenbürtig.{/}"),
+        1..=2 => t!("{hellrot}ist stärker als du. Sei vorsichtig!{/}"),
+        _ => t!("{rot}würde dich zerquetschen. Lauf!{/}"),
     };
-    let mut t = format!("{name} {urteil} Zustand: {}.", zustand(m.lebenspunkte, def.lebenspunkte));
+    let mut t = tf!("{name} {urteil} Zustand: {}.", zustand(m.lebenspunkte, def.lebenspunkte));
     if !def.ist_angreifbar() {
-        t = format!("{name} ist friedlich.");
+        t = tf!("{name} ist friedlich.");
     }
     w.sende(sid, &t);
 }
 
 /// "steigere staerke": freie Punkte aus Stufenaufstiegen verteilen.
 pub fn steigern(w: &mut Welt, sid: u64, was: &str) {
-    let id = crate::text::normalisieren(was);
+    let mut id = crate::text::normalisieren(was);
     let Some(s) = w.spieler.get(&sid) else { return };
+    // Auch der angezeigte Name gilt ("Strength" statt staerke)
+    if let Some(k) = s.sp.werte.keys().find(|k| crate::text::normalisieren(&w.d.anzeigename(k)) == id) {
+        id = k.clone();
+    }
     if s.sp.freie_punkte == 0 {
-        w.sende(sid, "Du hast keine Punkte zu verteilen. Die gibt es beim Aufstieg in eine neue Stufe.");
+        w.sende(sid, t!("Du hast keine Punkte zu verteilen. Die gibt es beim Aufstieg in eine neue Stufe."));
         return;
     }
     if id.is_empty() || !s.sp.werte.contains_key(&id) {
         let namen: Vec<String> = s.sp.werte.keys().map(|k| w.d.anzeigename(k)).collect();
         w.sende(
             sid,
-            &format!("Was willst du steigern? Möglich: {}. Du hast {} Punkte.", namen.join(", "), s.sp.freie_punkte),
+            &tf!("Was willst du steigern? Möglich: {}. Du hast {} Punkte.", namen.join(", "), s.sp.freie_punkte),
         );
         return;
     }
@@ -298,14 +303,14 @@ pub fn steigern(w: &mut Welt, sid: u64, was: &str) {
     let rest = s.sp.freie_punkte;
     let sp = s.sp.clone();
     w.speichern(&sp);
-    let punkte = if rest == 1 { "Punkt" } else { "Punkte" };
-    w.sende(sid, &format!("{{hellgruen}}{anzeige} steigt auf {neu}.{{/}} Noch {rest} {punkte}."));
+    let punkte = if rest == 1 { t!("Punkt") } else { t!("Punkte") };
+    w.sende(sid, &tf!("{{hellgruen}}{anzeige} steigt auf {neu}.{{/}} Noch {rest} {punkte}."));
 }
 
 /// Wiederbelebung durch einen anderen Spieler am selben Ort.
 pub fn wiederbeleben(w: &mut Welt, sid: u64, wen: &str) {
     if ist_tot(w, sid) {
-        w.sende(sid, "Du bist selbst tot.");
+        w.sende(sid, t!("Du bist selbst tot."));
         return;
     }
     let raum = w.spieler[&sid].sp.raum.clone();
@@ -316,22 +321,22 @@ pub fn wiederbeleben(w: &mut Welt, sid: u64, wen: &str) {
         .find(|(id, s)| **id != sid && s.sp.raum == raum && s.tot_bis.is_some() && crate::text::normalisieren(&s.sp.name).starts_with(&such))
         .map(|(id, _)| *id);
     let Some(tid) = ziel else {
-        w.sende(sid, "Hier liegt niemand, den du wiederbeleben könntest.");
+        w.sende(sid, t!("Hier liegt niemand, den du wiederbeleben könntest."));
         return;
     };
     let helfer = w.spieler[&sid].sp.name.clone();
     let name = w.spieler[&tid].sp.name.clone();
     erwecken(w, tid, false);
-    w.sende(sid, &format!("{{hellgruen}}Du kniest neben {name} nieder und holst {name} ins Leben zurück.{{/}}"));
-    w.sende(tid, &format!("{{hellgruen}}{helfer} hat dich ins Leben zurückgeholt!{{/}}"));
-    w.sende_raum(&raum, &format!("{helfer} holt {name} ins Leben zurück."), &[sid, tid]);
+    w.sende(sid, &tf!("{{hellgruen}}Du kniest neben {name} nieder und holst {name} ins Leben zurück.{{/}}"));
+    w.sende(tid, &tf!("{{hellgruen}}{helfer} hat dich ins Leben zurückgeholt!{{/}}"));
+    w.sende_raum(&raum, &tf!("{helfer} holt {name} ins Leben zurück."), &[sid, tid]);
     befehle::prompt(w, tid);
 }
 
 /// "aufgeben": sofort im Tempel erwachen.
 pub fn aufgeben(w: &mut Welt, sid: u64) {
     if !ist_tot(w, sid) {
-        w.sende(sid, "Du lebst doch noch!");
+        w.sende(sid, t!("Du lebst doch noch!"));
         return;
     }
     erwecken(w, sid, true);
@@ -414,20 +419,20 @@ fn schlag(w: &mut Welt, sid: u64, mid: u64, technik: Option<&Technik>) -> bool {
 
     let ersetzen = |t: &str| t.replace("{name}", &name).replace("{ziel}", &akk);
     if let Some(t) = technik {
-        let selbst = if t.text_selbst.is_empty() { format!("Du setzt {} ein!", t.name) } else { ersetzen(t.text_selbst) };
-        let andere = if t.text_raum.is_empty() { format!("{name} setzt {} ein!", t.name) } else { ersetzen(t.text_raum) };
+        let selbst = if t.text_selbst.is_empty() { tf!("Du setzt {} ein!", t.name) } else { ersetzen(t.text_selbst) };
+        let andere = if t.text_raum.is_empty() { tf!("{name} setzt {} ein!", t.name) } else { ersetzen(t.text_raum) };
         w.sende(sid, &format!("{{hellmagenta}}{selbst}{{/}}"));
         w.sende_raum(&raum, &format!("{{hellmagenta}}{andere}{{/}}"), &[sid]);
     }
     if !getroffen {
         match &koerper_angriff {
             Some((du, er, _)) => {
-                w.sende(sid, &format!("Du {du}, verfehlst aber."));
-                w.sende_raum(&raum, &format!("{name} {er}, verfehlt aber."), &[sid]);
+                w.sende(sid, &tf!("Du {du}, verfehlst aber."));
+                w.sende_raum(&raum, &tf!("{name} {er}, verfehlt aber."), &[sid]);
             }
             None => {
-                w.sende(sid, &format!("Du verfehlst {akk}."));
-                w.sende_raum(&raum, &format!("{name} verfehlt {akk}."), &[sid]);
+                w.sende(sid, &tf!("Du verfehlst {akk}."));
+                w.sende_raum(&raum, &tf!("{name} verfehlt {akk}."), &[sid]);
             }
         }
         return true;
@@ -450,15 +455,15 @@ fn schlag(w: &mut Welt, sid: u64, mid: u64, technik: Option<&Technik>) -> bool {
         (m.lebenspunkte, m.lebenspunkte <= 0)
     };
     let zahl = if zahlen { format!(" {{grau}}({schaden}){{/}}") } else { String::new() };
-    let wie = if erschoepft { " erschöpft" } else { "" };
+    let wie = if erschoepft { t!(" erschöpft") } else { "" };
     match &koerper_angriff {
         Some((du, er, _)) => {
-            w.sende(sid, &format!("Du {du}{wie}.{zahl}"));
+            w.sende(sid, &tf!("Du {du}{wie}.{zahl}"));
             w.sende_raum(&raum, &format!("{name} {er}."), &[sid]);
         }
         None => {
-            w.sende(sid, &format!("Du triffst {akk}{wie}.{zahl}"));
-            w.sende_raum(&raum, &format!("{name} trifft {akk}."), &[sid]);
+            w.sende(sid, &tf!("Du triffst {akk}{wie}.{zahl}"));
+            w.sende_raum(&raum, &tf!("{name} trifft {akk}."), &[sid]);
         }
     }
 
@@ -470,7 +475,7 @@ fn schlag(w: &mut Welt, sid: u64, mid: u64, technik: Option<&Technik>) -> bool {
                 if *st < f.max_stufe {
                     *st += 1;
                     let neu = *st;
-                    w.sende(sid, &format!("{{hellgruen}}Deine Fertigkeit {} steigt auf {neu}!{{/}}", f.name));
+                    w.sende(sid, &tf!("{{hellgruen}}Deine Fertigkeit {} steigt auf {neu}!{{/}}", f.name));
                 }
             }
         }
@@ -479,7 +484,7 @@ fn schlag(w: &mut Welt, sid: u64, mid: u64, technik: Option<&Technik>) -> bool {
     if tot {
         monster_stirbt(w, mid);
     } else {
-        w.sende(sid, &format!("{monster_name} ist {}.", zustand(lp_neu, def.lebenspunkte)));
+        w.sende(sid, &tf!("{monster_name} ist {}.", zustand(lp_neu, def.lebenspunkte)));
     }
     true
 }
@@ -488,7 +493,7 @@ fn schlag(w: &mut Welt, sid: u64, mid: u64, technik: Option<&Technik>) -> bool {
 pub fn zauber_trifft(w: &mut Welt, sid: u64, mid: u64, grundwert: i32, fertigkeit: &str) {
     let Some(def) = w.monster.get(&mid).and_then(|m| w.d.monster.get(&m.def)).cloned() else { return };
     if !def.ist_angreifbar() {
-        w.sende(sid, &format!("{} ist friedlich. Der Zauber verpufft.", gross(&def.name)));
+        w.sende(sid, &tf!("{} ist friedlich. Der Zauber verpufft.", gross(&def.name)));
         return;
     }
     let intelligenz = wert(w, sid, "intelligenz");
@@ -510,10 +515,10 @@ pub fn zauber_trifft(w: &mut Welt, sid: u64, mid: u64, grundwert: i32, fertigkei
     let zahl = if zahlen { format!(" {{grau}}({schaden}){{/}}") } else { String::new() };
     let name = gross(&def.name);
     if tot {
-        w.sende(sid, &format!("Der Zauber trifft!{zahl}"));
+        w.sende(sid, &tf!("Der Zauber trifft!{zahl}"));
         monster_stirbt(w, mid);
     } else {
-        w.sende(sid, &format!("Der Zauber trifft!{zahl} {name} ist {}.", zustand(lp, def.lebenspunkte)));
+        w.sende(sid, &tf!("Der Zauber trifft!{zahl} {name} ist {}.", zustand(lp, def.lebenspunkte)));
     }
 }
 
@@ -552,7 +557,7 @@ fn monster_schlaegt(w: &mut Welt, mid: u64) {
                 m.mana -= z.mana_kosten;
             }
             let wert = z.wirkungen.iter().filter(|wi| wi.art == "schaden").map(|wi| wi.wert).sum::<i32>();
-            (wert, format!("schleudert {} auf dich", z.name), format!("schleudert {} auf {name}", z.name), true)
+            (wert, tf!("schleudert {} auf dich", z.name), tf!("schleudert {} auf {name}", z.name), true)
         }
         // Mit einem Körperteil (Maul, Pfote ...)
         _ if teil_angriff.is_some() => {
@@ -562,9 +567,9 @@ fn monster_schlaegt(w: &mut Welt, mid: u64) {
         _ => {
             let verb = def.angriffe.choose(&mut rng).cloned().unwrap_or_else(|| "greift".into());
             let (dich, andere) = if verb == "greift" {
-                ("greift dich an".to_string(), format!("greift {name} an"))
+                (t!("greift dich an").to_string(), tf!("greift {name} an"))
             } else {
-                (format!("{verb} dich"), format!("{verb} {name}"))
+                (format!("{verb} {}", t!("dich")), format!("{verb} {name}"))
             };
             (def.kampf_schaden(), dich, andere, false)
         }
@@ -578,9 +583,9 @@ fn monster_schlaegt(w: &mut Welt, mid: u64) {
         chance /= 3;
     }
     if !magisch && rng.gen_range(0..100) >= chance {
-        let wie = if ausweichen { "Du weichst geschickt aus!" } else { "Du kannst ausweichen." };
-        w.sende(sid, &format!("{monster_name} {verb_dich}, aber verfehlt. {wie}"));
-        w.sende_raum(&raum, &format!("{monster_name} {verb_andere}, verfehlt aber."), &[sid]);
+        let wie = if ausweichen { t!("Du weichst geschickt aus!") } else { t!("Du kannst ausweichen.") };
+        w.sende(sid, &tf!("{monster_name} {verb_dich}, aber verfehlt. {wie}"));
+        w.sende_raum(&raum, &tf!("{monster_name} {verb_andere}, verfehlt aber."), &[sid]);
         return;
     }
     let mut schaden = grundschaden as f64 * rng.gen_range(0.75..1.25) * haltung.faktoren().1;
@@ -592,8 +597,8 @@ fn monster_schlaegt(w: &mut Welt, mid: u64) {
     let (schaden, abgefangen) = crate::wirkung::schild_abfangen(w, sid, schaden);
     if schaden == 0 {
         let zahl = if zahlen { format!(" {{grau}}({abgefangen} abgefangen){{/}}") } else { String::new() };
-        w.sende(sid, &format!("{monster_name} {verb_dich}, aber dein Schild fängt alles ab.{zahl}"));
-        w.sende_raum(&raum, &format!("{monster_name} {verb_andere}, prallt aber an einem Schild ab."), &[sid]);
+        w.sende(sid, &tf!("{monster_name} {verb_dich}, aber dein Schild fängt alles ab.{zahl}"));
+        w.sende_raum(&raum, &tf!("{monster_name} {verb_andere}, prallt aber an einem Schild ab."), &[sid]);
         return;
     }
     let (lp, max, tot) = {
@@ -604,14 +609,14 @@ fn monster_schlaegt(w: &mut Welt, mid: u64) {
     let zahl = match (zahlen, abgefangen) {
         (false, _) => String::new(),
         (true, 0) => format!(" {{grau}}({schaden}){{/}}"),
-        (true, a) => format!(" {{grau}}({schaden}, Schild fängt {a} ab){{/}}"),
+        (true, a) => tf!(" {{grau}}({schaden}, Schild fängt {a} ab){{/}}"),
     };
     w.sende(sid, &format!("{{hellrot}}{monster_name} {verb_dich}!{{/}}{zahl}"));
     w.sende_raum(&raum, &format!("{monster_name} {verb_andere}."), &[sid]);
     if tot {
         spieler_stirbt(w, sid);
     } else if lp * 100 / max.max(1) <= 25 {
-        w.sende(sid, "{rot}Du bist schwer verletzt! Denk an Flucht oder einen Heiltrank.{/}");
+        w.sende(sid, t!("{rot}Du bist schwer verletzt! Denk an Flucht oder einen Heiltrank.{/}"));
     }
 }
 
@@ -626,7 +631,7 @@ pub(crate) fn monster_stirbt(w: &mut Welt, mid: u64) {
     let text = match def.todestext.trim().strip_prefix('*') {
         Some(t) => format!("{name} {}", t.trim()),
         None if !def.todestext.trim().is_empty() => def.todestext.clone(),
-        None => format!("{name} bricht zusammen und stirbt."),
+        None => tf!("{name} bricht zusammen und stirbt."),
     };
     w.sende_raum(&m.raum, &format!("{{hellgelb}}{text}{{/}}"), &[]);
 
@@ -638,7 +643,7 @@ pub(crate) fn monster_stirbt(w: &mut Welt, mid: u64) {
     for g in crate::leichen::hinlegen(w, &def.id, &m.raum, beute, sieger_namen) {
         w.boden.entry(m.raum.clone()).or_default().push(g.clone());
         let g = gross(&w.d.gegenstand_name(&g));
-        w.sende_raum(&m.raum, &format!("{g} fällt zu Boden."), &[]);
+        w.sende_raum(&m.raum, &tf!("{g} fällt zu Boden."), &[]);
     }
 
     // Erfahrung (und Geld) für alle, die mitgekämpft haben und noch da sind
@@ -661,9 +666,9 @@ pub(crate) fn monster_stirbt(w: &mut Welt, mid: u64) {
             if let Some(s) = w.spieler.get_mut(sid) {
                 s.sp.geld += betrag;
             }
-            let bei = if def.dativ.is_empty() { String::new() } else { format!(" bei {}", def.dativ) };
+            let bei = if def.dativ.is_empty() { String::new() } else { tf!(" bei {}", def.dativ) };
             let summe = crate::handel::betrag(w, betrag);
-            w.sende(*sid, &format!("{{hellgelb}}Du findest {summe}{bei}.{{/}}"));
+            w.sende(*sid, &tf!("{{hellgelb}}Du findest {summe}{bei}.{{/}}"));
         }
     }
     for sid in &sieger {
@@ -679,7 +684,7 @@ pub(crate) fn monster_stirbt(w: &mut Welt, mid: u64) {
             continue;
         }
         s.sp.siege += 1;
-        w.sende(sid, &format!("{{hellgruen}}Du erhältst {ep} Erfahrungspunkte.{{/}}"));
+        w.sende(sid, &tf!("{{hellgruen}}Du erhältst {ep} Erfahrungspunkte.{{/}}"));
         erfahrung_geben(w, sid, ep);
     }
     // Wer dieses Monster noch als Ziel hatte, sucht sich das nächste
@@ -721,13 +726,13 @@ pub fn erfahrung_geben(w: &mut Welt, sid: u64, ep: u64) {
     w.speichern(&sp);
     w.sende(
         sid,
-        &format!(
+        &tf!(
             "\n{{fett}}{{hellgelb}}*** Du steigst auf Stufe {stufe} auf! ***{{/}}\n\
              Mehr Lebenspunkte, Mana und Ausdauer – und du bist vollständig geheilt.\n\
              Du hast {punkte} Punkte zu verteilen: {{gelb}}steigere <wert>{{/}}, z.B. steigere staerke"
         ),
     );
-    w.sende_ankuendigung(&format!("{{grau}}[{name} hat Stufe {stufe} erreicht!]{{/}}"), &[sid]);
+    w.sende_ankuendigung(&tf!("{{grau}}[{name} hat Stufe {stufe} erreicht!]{{/}}"), &[sid]);
 }
 
 pub(crate) fn spieler_stirbt(w: &mut Welt, sid: u64) {
@@ -760,7 +765,7 @@ pub(crate) fn spieler_stirbt(w: &mut Welt, sid: u64) {
     let minuten = (k.tod_wartezeit as f64 / 60.0).ceil() as u64;
     w.sende(
         sid,
-        &format!(
+        &tf!(
             "\n{{fett}}{{rot}}*** Du bist gestorben. ***{{/}}\n\
              Alles wird dunkel und still ...\n\n\
              Andere Spieler können dich in den nächsten {minuten} Minuten zurückholen\n\
@@ -768,9 +773,9 @@ pub(crate) fn spieler_stirbt(w: &mut Welt, sid: u64) {
              Mit {{gelb}}aufgeben{{/}} erwachst du sofort dort."
         ),
     );
-    w.sende_raum(&raum, &format!("{{rot}}{name} bricht leblos zusammen!{{/}}"), &[sid]);
+    w.sende_raum(&raum, &tf!("{{rot}}{name} bricht leblos zusammen!{{/}}"), &[sid]);
     w.sende_ankuendigung(
-        &format!("{{hellrot}}[{name} ist gestorben ({ort}) und braucht Hilfe: wiederbeleben {name}]{{/}}"),
+        &tf!("{{hellrot}}[{name} ist gestorben ({ort}) und braucht Hilfe: wiederbeleben {name}]{{/}}"),
         &[sid],
     );
     let sp = w.spieler[&sid].sp.clone();
@@ -791,9 +796,9 @@ fn erwecken(w: &mut Welt, sid: u64, im_tempel: bool) {
     if im_tempel {
         let alt = std::mem::replace(&mut s.sp.raum, ziel.clone());
         s.sp.besucht.insert(ziel.clone());
-        w.sende_raum(&alt, &format!("Der leblose Körper von {name} löst sich in Licht auf."), &[sid]);
-        w.sende(sid, "{hellcyan}Ein warmes Licht umfängt dich. Du schlägst die Augen auf ...{/}\n");
-        w.sende_raum(&ziel, &format!("{name} erscheint in einem Lichtschein, bleich und zitternd."), &[sid]);
+        w.sende_raum(&alt, &tf!("Der leblose Körper von {name} löst sich in Licht auf."), &[sid]);
+        w.sende(sid, t!("{hellcyan}Ein warmes Licht umfängt dich. Du schlägst die Augen auf ...{/}\n"));
+        w.sende_raum(&ziel, &tf!("{name} erscheint in einem Lichtschein, bleich und zitternd."), &[sid]);
         befehle::raum_anzeigen(w, sid);
         crate::skripte::raumwechsel(w, sid, &alt, &ziel);
         befehle::prompt(w, sid);
@@ -851,7 +856,7 @@ pub fn takt(w: &mut Welt) {
     let erwachen: Vec<u64> =
         w.spieler.iter().filter(|(_, s)| s.tot_bis.is_some_and(|b| b <= jetzt)).map(|(id, _)| *id).collect();
     for sid in erwachen {
-        w.sende(sid, "Niemand ist gekommen, um dir zu helfen.");
+        w.sende(sid, t!("Niemand ist gekommen, um dir zu helfen."));
         erwecken(w, sid, true);
     }
 
@@ -879,7 +884,7 @@ pub fn takt(w: &mut Welt) {
     for (mid, sid) in neue {
         let name = gross(&w.monster_name(mid));
         verwickeln(w, sid, mid);
-        w.sende(sid, &format!("{{hellrot}}{name} greift dich an!{{/}}"));
+        w.sende(sid, &tf!("{{hellrot}}{name} greift dich an!{{/}}"));
         beteiligt.insert(sid);
     }
 

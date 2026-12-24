@@ -6,8 +6,11 @@
 //! Reihenfolge bleiben erhalten. Felder, die leer sind, werden nicht geschrieben
 //! (dann gilt der Standardwert oder die Vorlage, von der der Eintrag erbt).
 
+use crate::sprache::begriff;
+use crate::schema::gross;
+use sprache_makro::{t, tf};
 use crate::schema::{Ablage, Art, Feld, Typ, Ziel, ARTEN, DETAIL_FELDER};
-use crate::welt::{praefix, praefix_voranstellen, text_wert};
+use crate::welt::{in_weltsprache, praefix, praefix_voranstellen, text_wert};
 use eframe::egui::{self, Color32, RichText};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
@@ -132,7 +135,7 @@ impl Inhalte {
                     }
                 }
                 Ok(doc) => dateien.push(Datei { rel: r, original: doc.to_string(), doc, loeschen: false, beruehrt: false }),
-                Err(e) => ladefehler.push(format!("Fehler in '{r}' – die Datei kann hier nicht bearbeitet werden:\n{e}")),
+                Err(e) => ladefehler.push(tf!("Fehler in '{r}' – die Datei kann hier nicht bearbeitet werden:\n{e}")),
             }
         }
         Inhalte { ordner: ordner.to_path_buf(), dateien, nur_raeume, art: 0, auswahl: None, suche: String::new(), neu: None, loeschen_fragen: None, ladefehler }
@@ -154,7 +157,7 @@ impl Inhalte {
                 if pfad.exists() {
                     fs::remove_file(&pfad).map_err(|e| format!("{}: {e}", d.rel))?;
                 }
-                geschrieben.push(format!("{} (gelöscht)", d.rel));
+                geschrieben.push(tf!("{} (gelöscht)", d.rel));
                 continue;
             }
             let mut text = d.doc.to_string();
@@ -332,20 +335,20 @@ impl Inhalte {
                 if art.hat_id() {
                     let id = t.get("id").and_then(|i| i.as_str()).unwrap_or("");
                     if id.is_empty() {
-                        p.push((true, format!("[{datei}] Ein Eintrag in {} hat keine ID.", art.titel)));
+                        p.push((true, tf!("[{datei}] Ein Eintrag in {} hat keine ID.", art.titel())));
                         continue;
                     }
                     if let Some(andere) = gesehen.insert(id.to_string(), datei.clone()) {
-                        p.push((true, format!("{} '{id}' gibt es doppelt ({andere} und {datei}).", art.einzahl)));
+                        p.push((true, tf!("{} '{id}' gibt es doppelt ({andere} und {datei}).", gross(art.einzahl))));
                     }
                 }
-                let wo = format!("{} '{}'", art.einzahl, t.get("id").and_then(|i| i.as_str()).unwrap_or(art.titel));
+                let wo = format!("{} '{}'", gross(art.einzahl), t.get("id").and_then(|i| i.as_str()).map_or_else(|| art.titel(), String::from));
                 if art.schluessel == "zauber" && lies_text(t, "typ") == "technik" && lies_text(t, "gilde").is_empty() && t.get("vorlage").and_then(|i| i.as_bool()) != Some(true) {
-                    p.push((false, format!("{wo}: Kampftechniken gibt es nur für Gilden – bitte 'Nur für Gilde' wählen, sonst kann sie niemand benutzen.")));
+                    p.push((false, tf!("{wo}: Kampftechniken gibt es nur für Gilden – bitte 'Nur für Gilde' wählen, sonst kann sie niemand benutzen.")));
                 }
                 for feld in art.felder.iter().filter(|f| crate::schema::pflicht(art.schluessel, f.name)) {
                     if t.get(feld.name).is_none_or(|i| i.as_str() == Some("")) {
-                        p.push((true, format!("{wo}: Das Feld '{}' fehlt.", feld.titel)));
+                        p.push((true, tf!("{wo}: Das Feld '{}' fehlt.", gross(feld.titel))));
                     }
                 }
                 self.verweise_pruefen(art, t, art.felder, &wo, &mut kontext, &mut p);
@@ -390,10 +393,10 @@ impl Inhalte {
                 }
                 Typ::Tabellen { felder: unter, .. } => {
                     for (n, tl) in untertabellen(item).into_iter().enumerate() {
-                        let wo2 = format!("{wo}, {} Nr. {}", feld.titel, n + 1);
+                        let wo2 = tf!("{wo}, {} Nr. {}", gross(feld.titel), n + 1);
                         for f in unter.iter().filter(|f| crate::schema::pflicht(feld.name, f.name)) {
                             if tl.get(f.name).is_none_or(|i| i.as_str() == Some("")) {
-                                p.push((true, format!("{wo2}: Das Feld '{}' fehlt.", f.titel)));
+                                p.push((true, tf!("{wo2}: Das Feld '{}' fehlt.", gross(f.titel))));
                             }
                         }
                         self.verweise_pruefen(art, tl, unter, &wo2, kontext, p);
@@ -403,7 +406,7 @@ impl Inhalte {
                             if let Some(z) = schritt_ziel(schritt_art) {
                                 let ids = self.ids(z, art);
                                 if !ziel.is_empty() && !ids.iter().any(|i| i == ziel) {
-                                    p.push((true, format!("{wo2}: Ziel '{ziel}' gibt es nicht.")));
+                                    p.push((true, tf!("{wo2}: Ziel '{ziel}' gibt es nicht.")));
                                 }
                             }
                         }
@@ -432,7 +435,7 @@ impl Inhalte {
         }
         let ids = kontext.entry(ziel_name(ziel, art)).or_insert_with(|| self.ids(ziel, art));
         if !ids.iter().any(|i| i == id) {
-            p.push((true, format!("{wo}, {}: '{id}' gibt es nicht.", feld.titel)));
+            p.push((true, tf!("{wo}, {}: '{id}' gibt es nicht.", gross(feld.titel))));
         }
     }
 }
@@ -480,7 +483,7 @@ fn kurz(i: &Item) -> String {
     match i {
         Item::Value(Value::String(s)) => s.value().to_string(),
         Item::Value(v) => v.to_string().trim().to_string(),
-        Item::Table(_) | Item::ArrayOfTables(_) => "(Tabelle)".into(),
+        Item::Table(_) | Item::ArrayOfTables(_) => t!("(Tabelle)").into(),
         Item::None => String::new(),
     }
 }
@@ -651,10 +654,10 @@ fn eltern(pfad: &str) -> &str {
 }
 
 fn beschriftung(ui: &mut egui::Ui, feld: &Feld, pflicht: bool) {
-    let titel = if pflicht { format!("{} *", feld.titel) } else { feld.titel.to_string() };
+    let titel = if pflicht { format!("{} *", gross(feld.titel)) } else { gross(feld.titel).to_string() };
     let l = ui.add_sized([150.0, 18.0], egui::Label::new(titel).truncate());
     if !feld.hilfe.is_empty() {
-        l.on_hover_text(feld.hilfe);
+        l.on_hover_text(begriff(feld.hilfe));
     }
 }
 
@@ -708,7 +711,7 @@ fn zahl_feld(ui: &mut egui::Ui, id: egui::Id, item: Option<&Item>, komma: bool, 
     let a = crate::kontext::feld(ui, feld);
     ui.data_mut(|d| d.insert_temp(id, puffer.clone()));
     if !ok {
-        ui.label(RichText::new("keine Zahl").color(ROT).small());
+        ui.label(RichText::new(t!("keine Zahl")).color(ROT).small());
     }
     if a.changed() {
         return lesen(&puffer);
@@ -718,15 +721,15 @@ fn zahl_feld(ui: &mut egui::Ui, id: egui::Id, item: Option<&Item>, komma: bool, 
 
 fn auswahl_box(ui: &mut egui::Ui, id: egui::Id, aktuell: &str, moeglich: &[String], leer: &str) -> Option<String> {
     let mut neu = None;
-    let text = if aktuell.is_empty() { leer.to_string() } else { aktuell.to_string() };
+    let text = if aktuell.is_empty() { leer.to_string() } else { crate::schema::wert_zeigen(aktuell) };
     let unbekannt = !aktuell.is_empty() && !moeglich.iter().any(|m| m == aktuell);
-    let text = if unbekannt { RichText::new(format!("{text} (fehlt!)")).color(ROT) } else { RichText::new(text) };
+    let text = if unbekannt { RichText::new(tf!("{text} (fehlt!)")).color(ROT) } else { RichText::new(text) };
     egui::ComboBox::from_id_salt(id).selected_text(text).width(220.0).height(320.0).show_ui(ui, |ui| {
         if ui.selectable_label(aktuell.is_empty(), leer).clicked() {
             neu = Some(String::new());
         }
         for m in moeglich {
-            if ui.selectable_label(m == aktuell, m).clicked() {
+            if ui.selectable_label(m == aktuell, crate::schema::wert_zeigen(m)).clicked() {
                 neu = Some(m.clone());
             }
         }
@@ -739,7 +742,7 @@ fn feld_zeigen(ui: &mut egui::Ui, ctx: &mut Kontext, t: &mut dyn TableLike, feld
     let id = ui.make_persistent_id((pfad, feld.name));
     let pflicht = crate::schema::pflicht(eltern(pfad), feld.name);
     let geerbt = if oben { ctx.geerbt.get(feld.name).cloned() } else { None };
-    let hinweis = geerbt.as_ref().map(|g| format!("(geerbt) {g}")).unwrap_or_default();
+    let hinweis = geerbt.as_ref().map(|g| tf!("(geerbt) {g}")).unwrap_or_default();
     let mut geaendert = false;
     match feld.typ {
         Typ::Bild => {
@@ -784,9 +787,9 @@ fn feld_zeigen(ui: &mut egui::Ui, ctx: &mut Kontext, t: &mut dyn TableLike, feld
                 let hinweis = if !hinweis.is_empty() {
                     hinweis.clone()
                 } else if feld.name == "befehle" {
-                    "Ein Befehl pro Zeile, z.B. sage Hallo {rest}".to_string()
+                    t!("Ein Befehl pro Zeile, z.B. sage Hallo {rest}").to_string()
                 } else {
-                    "Mehrere Zeilen = zufällige Auswahl".to_string()
+                    t!("Mehrere Zeilen = zufällige Auswahl").to_string()
                 };
                 if crate::kontext::feld(ui, egui::TextEdit::multiline(&mut v).desired_rows(2).hint_text(hinweis).desired_width(f32::INFINITY)).changed() {
                     let zeilen: Vec<String> = v.lines().map(|z| z.trim().to_string()).filter(|z| !z.is_empty()).collect();
@@ -827,16 +830,16 @@ fn feld_zeigen(ui: &mut egui::Ui, ctx: &mut Kontext, t: &mut dyn TableLike, feld
                 beschriftung(ui, feld, pflicht);
                 let aktuell = t.get(feld.name).and_then(|i| i.as_bool());
                 let standard = match &geerbt {
-                    Some(g) => format!("(geerbt: {g})"),
-                    None => "(Standard)".into(),
+                    Some(g) => tf!("(geerbt: {g})"),
+                    None => t!("(Standard)").into(),
                 };
                 let text = match aktuell {
-                    Some(true) => "ja".to_string(),
-                    Some(false) => "nein".to_string(),
+                    Some(true) => t!("ja").to_string(),
+                    Some(false) => t!("nein").to_string(),
                     None => standard.clone(),
                 };
                 egui::ComboBox::from_id_salt(id).selected_text(text).width(140.0).show_ui(ui, |ui| {
-                    for (wert, name) in [(None, standard.as_str()), (Some(true), "ja"), (Some(false), "nein")] {
+                    for (wert, name) in [(None, standard.as_str()), (Some(true), t!("ja")), (Some(false), t!("nein"))] {
                         if ui.selectable_label(aktuell == wert, name).clicked() && aktuell != wert {
                             match wert {
                                 Some(b) => setzen(t, feld.name, Value::from(b)),
@@ -865,7 +868,7 @@ fn feld_zeigen(ui: &mut egui::Ui, ctx: &mut Kontext, t: &mut dyn TableLike, feld
             ui.horizontal(|ui| {
                 beschriftung(ui, feld, pflicht);
                 let liste: Vec<String> = moeglich.iter().map(|s| s.to_string()).collect();
-                let leer = geerbt.as_ref().map(|g| format!("(geerbt: {g})")).unwrap_or_else(|| "(Standard)".into());
+                let leer = geerbt.as_ref().map(|g| tf!("(geerbt: {})", crate::schema::wert_zeigen(g))).unwrap_or_else(|| t!("(Standard)").into());
                 if let Some(neu) = auswahl_box(ui, id, &lies_text(t, feld.name), &liste, &leer) {
                     text_setzen(t, feld.name, &neu);
                     geaendert = true;
@@ -876,7 +879,7 @@ fn feld_zeigen(ui: &mut egui::Ui, ctx: &mut Kontext, t: &mut dyn TableLike, feld
             let liste = ctx.ids(z);
             ui.horizontal(|ui| {
                 beschriftung(ui, feld, pflicht);
-                let leer = geerbt.as_ref().map(|g| format!("(geerbt: {g})")).unwrap_or_else(|| "(keiner)".into());
+                let leer = geerbt.as_ref().map(|g| tf!("(geerbt: {g})")).unwrap_or_else(|| t!("(keiner)").into());
                 if let Some(neu) = auswahl_box(ui, id, &lies_text(t, feld.name), &liste, &leer) {
                     text_setzen(t, feld.name, &neu);
                     geaendert = true;
@@ -887,7 +890,7 @@ fn feld_zeigen(ui: &mut egui::Ui, ctx: &mut Kontext, t: &mut dyn TableLike, feld
             ui.horizontal(|ui| {
                 beschriftung(ui, feld, pflicht);
                 let mut v = lies_text(t, feld.name);
-                if crate::kontext::feld(ui, egui::TextEdit::singleline(&mut v).hint_text("z.B. hebel – im Skript: s:fortschritt(\"hebel\")")).changed() {
+                if crate::kontext::feld(ui, egui::TextEdit::singleline(&mut v).hint_text(t!("z.B. hebel – im Skript: s:fortschritt(\"hebel\")"))).changed() {
                     text_setzen(t, feld.name, &v);
                     geaendert = true;
                 }
@@ -899,8 +902,8 @@ fn feld_zeigen(ui: &mut egui::Ui, ctx: &mut Kontext, t: &mut dyn TableLike, feld
             ui.horizontal(|ui| {
                 beschriftung(ui, feld, pflicht);
                 if z.is_none() {
-                    ui.label(RichText::new("Erst die Art wählen.").color(GRAU));
-                } else if let Some(neu) = auswahl_box(ui, id, &lies_text(t, feld.name), &liste, "(bitte wählen)") {
+                    ui.label(RichText::new(t!("Erst die Art wählen.")).color(GRAU));
+                } else if let Some(neu) = auswahl_box(ui, id, &lies_text(t, feld.name), &liste, t!("(bitte wählen)")) {
                     text_setzen(t, feld.name, &neu);
                     geaendert = true;
                 }
@@ -921,7 +924,7 @@ fn feld_zeigen(ui: &mut egui::Ui, ctx: &mut Kontext, t: &mut dyn TableLike, feld
                 let mut weg = None;
                 for (n, e) in v.iter().enumerate() {
                     let farbe = if liste.contains(e) { Color32::LIGHT_GRAY } else { ROT };
-                    if ui.small_button(RichText::new(format!("{e} ✖")).color(farbe)).on_hover_text("Entfernen").clicked() {
+                    if ui.small_button(RichText::new(format!("{e} ✖")).color(farbe)).on_hover_text(t!("Entfernen")).clicked() {
                         weg = Some(n);
                     }
                 }
@@ -931,7 +934,7 @@ fn feld_zeigen(ui: &mut egui::Ui, ctx: &mut Kontext, t: &mut dyn TableLike, feld
                     geaendert = true;
                 }
                 let frei: Vec<String> = liste.iter().filter(|i| !v.contains(i)).cloned().collect();
-                if let Some(neu) = auswahl_box(ui, id, "", &frei, "+ hinzufügen") {
+                if let Some(neu) = auswahl_box(ui, id, "", &frei, t!("+ hinzufügen")) {
                     if !neu.is_empty() {
                         v.push(neu);
                         liste_setzen(t, feld.name, &v);
@@ -961,13 +964,13 @@ fn feld_zeigen(ui: &mut egui::Ui, ctx: &mut Kontext, t: &mut dyn TableLike, feld
                 };
                 let mut v = von.map(|x| x.to_string()).unwrap_or_default();
                 let mut b = bis.map(|x| x.to_string()).unwrap_or_default();
-                ui.label("von");
+                ui.label(t!("von"));
                 let a1 = crate::kontext::feld(ui, egui::TextEdit::singleline(&mut v).desired_width(60.0).hint_text(&hinweis));
-                ui.label("bis");
+                ui.label(t!("bis"));
                 let a2 = crate::kontext::feld(ui, egui::TextEdit::singleline(&mut b).desired_width(60.0));
                 match (von, bis) {
                     (Some(x), Some(y)) if x != y => {
-                        ui.label(RichText::new(format!("= {} bis {}", ctx.betrag(x), ctx.betrag(y))).color(GELB));
+                        ui.label(RichText::new(tf!("= {} bis {}", ctx.betrag(x), ctx.betrag(y))).color(GELB));
                     }
                     (Some(x), _) => {
                         ui.label(RichText::new(format!("= {}", ctx.betrag(x))).color(GELB));
@@ -1005,7 +1008,7 @@ fn feld_zeigen(ui: &mut egui::Ui, ctx: &mut Kontext, t: &mut dyn TableLike, feld
     geaendert
 }
 
-/// Vorschau für Geld und Darstellung – genau so, wie es im Spiel aussieht.
+/// Vorschau für Geld und Darstellung – genau so, wie es im Spiel aussieht (auch in der Sprache der Welt).
 fn vorschau(ui: &mut egui::Ui, art: &Art, t: &mut Table, ctx: &Kontext) {
     use crate::darstellung as d;
     let geld = |n: u64| d::betrag(n, &ctx.geld.0, ctx.geld.1);
@@ -1013,17 +1016,17 @@ fn vorschau(ui: &mut egui::Ui, art: &Art, t: &mut Table, ctx: &Kontext) {
     match art.schluessel {
         "geld" => {
             ui.add_space(10.0);
-            ui.heading("Vorschau");
+            ui.heading(t!("Vorschau"));
             let mut text = String::new();
             for n in [1u64, 15, 120, 250, 1475, 100_000] {
                 text.push_str(&format!("{{grau}}{n:>7} ={{/}} {{hellgelb}}{}{{/}}\n", geld(n)));
             }
-            text.push_str("{grau}(links: Betrag in der kleinsten Einheit, wie er in den Daten steht){/}");
+            text.push_str(t!("{grau}(links: Betrag in der kleinsten Einheit, wie er in den Daten steht){/}"));
             farbig(ui, &text);
         }
         "koerper" if !lies_text(t, "figur").trim().is_empty() => {
             ui.add_space(10.0);
-            ui.heading("Vorschau: Inventar mit dieser Figur");
+            ui.heading(t!("Vorschau: Inventar mit dieser Figur"));
             let plaetze: Vec<d::FigurPlatz> = t
                 .get("figur_plaetze")
                 .map(|i| {
@@ -1039,8 +1042,8 @@ fn vorschau(ui: &mut egui::Ui, art: &Art, t: &mut Table, ctx: &Kontext) {
                 })
                 .unwrap_or_default();
             let bild = lies_text(t, "figur");
-            let text = d::inventar_figur(&d::beispiel_inventar(&geld(4530)), bild.trim_matches('\n'), &plaetze, 100)
-                .unwrap_or_else(|| "{grau}(Zu breit für die Vorschau){/}".into());
+            let text = in_weltsprache(|| d::inventar_figur(&d::beispiel_inventar(&geld(4530)), bild.trim_matches('\n'), &plaetze, 100))
+                .unwrap_or_else(|| t!("{grau}(Zu breit für die Vorschau){/}").into());
             farbig(ui, &text);
         }
         "darstellung" => {
@@ -1052,31 +1055,31 @@ fn vorschau(ui: &mut egui::Ui, art: &Art, t: &mut Table, ctx: &Kontext) {
             let mut breite = ui.data(|m| m.get_temp::<usize>(egui::Id::NULL.with("vorschau_breite"))).unwrap_or(78);
             ui.add_space(10.0);
             ui.horizontal(|ui| {
-                ui.heading("Vorschau");
-                ui.label("Fensterbreite des Spielers:");
-                ui.add(egui::Slider::new(&mut breite, 40..=120).suffix(" Zeichen"));
+                ui.heading(t!("Vorschau"));
+                ui.label(t!("Fensterbreite des Spielers:"));
+                ui.add(egui::Slider::new(&mut breite, 40..=120).suffix(t!(" Zeichen")));
             });
             ui.data_mut(|m| m.insert_temp(egui::Id::NULL.with("vorschau_breite"), breite));
             let haendler = stil("haendler");
-            ui.label(RichText::new(format!("Händler: waren ({haendler})")).strong());
-            farbig(ui, &rahmen(d::laden(&haendler, &d::beispiel_laden(haendler == "kategorien", &geld), breite), ascii));
+            ui.label(RichText::new(tf!("Händler: waren ({haendler})")).strong());
+            farbig(ui, &in_weltsprache(|| rahmen(d::laden(&haendler, &d::beispiel_laden(haendler == "kategorien", &geld), breite), ascii)));
             let sp = stil("spielstand");
             let sp_stile: Vec<&str> = if sp == "beides" { vec!["kompakt", "bogen"] } else { vec![sp.as_str()] };
             for s in sp_stile {
-                let befehl = if sp == "beides" && s == "bogen" { "sp voll" } else { "sp" };
-                ui.label(RichText::new(format!("Spielstand: {befehl} ({s})")).strong());
-                farbig(ui, &rahmen(d::spielstand(s, &d::beispiel_bogen(&geld), breite), ascii));
+                let befehl = if sp == "beides" && s == "bogen" { t!("sp voll") } else { t!("sp") };
+                ui.label(RichText::new(tf!("Spielstand: {befehl} ({s})")).strong());
+                farbig(ui, &in_weltsprache(|| rahmen(d::spielstand(s, &d::beispiel_bogen(&geld), breite), ascii)));
             }
             let sb = stil("spielerbuch");
-            ui.label(RichText::new(format!("Spielerbuch ({sb})")).strong());
-            farbig(ui, &rahmen(d::spielerbuch(&sb, &d::beispiel_buch(), breite), ascii));
+            ui.label(RichText::new(tf!("Spielerbuch ({sb})")).strong());
+            farbig(ui, &in_weltsprache(|| rahmen(d::spielerbuch(&sb, &d::beispiel_buch(), breite), ascii)));
 
             // Inventar
             let inv = stil("inventar");
             ui.horizontal(|ui| {
-                ui.label(RichText::new(format!("Inventar: i ({inv})")).strong());
+                ui.label(RichText::new(tf!("Inventar: i ({inv})")).strong());
                 if inv == "figur" && lies_text(t, "figur").trim().is_empty() {
-                    if ui.button("Eingebaute Figur übernehmen").on_hover_text("Kopiert die eingebaute Figur und ihre Plätze in die Felder oben – dann kannst du sie ändern.").clicked() {
+                    if ui.button(t!("Eingebaute Figur übernehmen")).on_hover_text(t!("Kopiert die eingebaute Figur und ihre Plätze in die Felder oben – dann kannst du sie ändern.")).clicked() {
                         text_setzen(t, "figur", d::STANDARD_FIGUR);
                         let mut liste = ArrayOfTables::new();
                         for p in d::standard_plaetze() {
@@ -1091,7 +1094,7 @@ fn vorschau(ui: &mut egui::Ui, art: &Art, t: &mut Table, ctx: &Kontext) {
                     }
                 }
             });
-            let beispiel = d::beispiel_inventar(&geld(4530));
+            let beispiel = in_weltsprache(|| d::beispiel_inventar(&geld(4530)));
             let text = if inv == "figur" {
                 let bild = lies_text(t, "figur");
                 let mut plaetze: Vec<d::FigurPlatz> = t
@@ -1116,10 +1119,10 @@ fn vorschau(ui: &mut egui::Ui, art: &Art, t: &mut Table, ctx: &Kontext) {
                 } else {
                     bild.trim_matches('\n').to_string()
                 };
-                d::inventar_figur(&beispiel, &bild, &plaetze, breite)
-                    .unwrap_or_else(|| "{grau}(Zu schmal für die Figur – der Spieler sieht die einfache Liste.){/}".into())
+                in_weltsprache(|| d::inventar_figur(&beispiel, &bild, &plaetze, breite))
+                    .unwrap_or_else(|| t!("{grau}(Zu schmal für die Figur – der Spieler sieht die einfache Liste.){/}").into())
             } else {
-                let mut x = String::from("{fett}Du trägst bei dir:{/}\n  ein Kurzschwert\n  [2x] ein roter Heiltrank\n  eine Karte\n{fett}Angelegt:{/}\n");
+                let mut x = String::from(in_weltsprache(|| t!("{fett}Du trägst bei dir:{/}\n  ein Kurzschwert\n  [2x] ein roter Heiltrank\n  eine Karte\n{fett}Angelegt:{/}\n")));
                 for (p, n) in &beispiel.angelegt {
                     x.push_str(&format!("  {:<10} {n}\n", format!("<{p}>")));
                 }
@@ -1160,13 +1163,13 @@ fn werte_zeigen(
         let mut weg = None;
         for (n, (k, v)) in neu.iter_mut().enumerate() {
             let farbe = if !nur_vorschlaege || vorschlaege.contains(k) { Color32::LIGHT_GRAY } else { ROT };
-            ui.label(RichText::new(k.as_str()).color(farbe));
+            ui.label(RichText::new(crate::schema::wert_zeigen(k)).color(farbe));
             let mut zahl = *v;
             if ui.add(egui::DragValue::new(&mut zahl).speed(0.2)).changed() {
                 *v = zahl;
                 geaendert = true;
             }
-            if ui.small_button("✖").on_hover_text("Entfernen").clicked() {
+            if ui.small_button("✖").on_hover_text(t!("Entfernen")).clicked() {
                 weg = Some(n);
             }
             ui.add_space(6.0);
@@ -1176,7 +1179,7 @@ fn werte_zeigen(
             geaendert = true;
         }
         let frei: Vec<String> = vorschlaege.iter().filter(|s| !neu.iter().any(|(k, _)| k == *s)).cloned().collect();
-        if let Some(name) = auswahl_box(ui, id.with("neu"), "", &frei, "+ hinzufügen") {
+        if let Some(name) = auswahl_box(ui, id.with("neu"), "", &frei, t!("+ hinzufügen")) {
             if !name.is_empty() {
                 neu.push((name, 1));
                 geaendert = true;
@@ -1186,7 +1189,7 @@ fn werte_zeigen(
             // Eigene Namen (z.B. neue Eigenschaften) eintippen
             let pid = id.with("eigen");
             let mut eigen: String = ui.data_mut(|d| d.get_temp::<String>(pid)).unwrap_or_default();
-            let a = crate::kontext::feld(ui, egui::TextEdit::singleline(&mut eigen).hint_text("eigener Name").desired_width(100.0));
+            let a = crate::kontext::feld(ui, egui::TextEdit::singleline(&mut eigen).hint_text(t!("eigener Name")).desired_width(100.0));
             if a.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) && !eigen.trim().is_empty() {
                 neu.push((eigen.trim().to_string(), 1));
                 eigen.clear();
@@ -1236,8 +1239,8 @@ fn tabellen_zeigen(ui: &mut egui::Ui, ctx: &mut Kontext, t: &mut dyn TableLike, 
     let anzahl = t.get(feld.name).map(|i| untertabellen(i).len()).unwrap_or(0);
     ui.add_space(4.0);
     ui.horizontal(|ui| {
-        ui.label(RichText::new(format!("{} ({anzahl})", feld.titel)).strong()).on_hover_text(feld.hilfe);
-        if ui.small_button("+ hinzufügen").clicked() {
+        ui.label(RichText::new(format!("{} ({anzahl})", gross(feld.titel))).strong()).on_hover_text(begriff(feld.hilfe));
+        if ui.small_button(t!("+ hinzufügen")).clicked() {
             match t.get_mut(feld.name) {
                 Some(Item::ArrayOfTables(a)) => {
                     a.push(Table::new());
@@ -1260,7 +1263,7 @@ fn tabellen_zeigen(ui: &mut egui::Ui, ctx: &mut Kontext, t: &mut dyn TableLike, 
         }
     });
     if !feld.hilfe.is_empty() && anzahl == 0 {
-        ui.label(RichText::new(feld.hilfe).color(GRAU).small());
+        ui.label(RichText::new(begriff(feld.hilfe)).color(GRAU).small());
     }
     let mut weg = None;
     let mut hoch = None;
@@ -1268,11 +1271,11 @@ fn tabellen_zeigen(ui: &mut egui::Ui, ctx: &mut Kontext, t: &mut dyn TableLike, 
         let unterpfad = format!("{pfad}/{}/{n}", feld.name);
         egui::Frame::group(ui.style()).show(ui, |ui| {
             ui.horizontal(|ui| {
-                ui.label(RichText::new(format!("Nr. {}", n + 1)).color(GRAU));
-                if ui.small_button("✖ entfernen").clicked() {
+                ui.label(RichText::new(tf!("Nr. {}", n + 1)).color(GRAU));
+                if ui.small_button(t!("✖ entfernen")).clicked() {
                     weg = Some(n);
                 }
-                if n > 0 && ui.small_button("⬆").on_hover_text("Nach oben").clicked() {
+                if n > 0 && ui.small_button("⬆").on_hover_text(t!("Nach oben")).clicked() {
                     hoch = Some(n);
                 }
             });
@@ -1340,12 +1343,12 @@ fn unter_zeigen(ui: &mut egui::Ui, ctx: &mut Kontext, t: &mut dyn TableLike, fel
     let da = t.get(feld.name).is_some_and(|i| i.is_table_like());
     let geerbt = ctx.geerbt.contains_key(feld.name);
     ui.horizontal(|ui| {
-        ui.label(RichText::new(feld.titel).strong()).on_hover_text(feld.hilfe);
+        ui.label(RichText::new(gross(feld.titel)).strong()).on_hover_text(begriff(feld.hilfe));
         if !da {
             if geerbt {
-                ui.label(RichText::new("(geerbt)").color(GRAU));
+                ui.label(RichText::new(t!("(geerbt)")).color(GRAU));
             }
-            if ui.small_button("+ anlegen").clicked() {
+            if ui.small_button(t!("+ anlegen")).clicked() {
                 if inline {
                     t.insert(feld.name, Item::Value(Value::InlineTable(InlineTable::new())));
                 } else {
@@ -1356,14 +1359,14 @@ fn unter_zeigen(ui: &mut egui::Ui, ctx: &mut Kontext, t: &mut dyn TableLike, fel
                 }
                 geaendert = true;
             }
-        } else if ui.small_button("✖ entfernen").clicked() {
+        } else if ui.small_button(t!("✖ entfernen")).clicked() {
             t.remove(feld.name);
             geaendert = true;
         }
     });
     if !da && !geaendert {
         if !feld.hilfe.is_empty() {
-            ui.label(RichText::new(feld.hilfe).color(GRAU).small());
+            ui.label(RichText::new(begriff(feld.hilfe)).color(GRAU).small());
         }
         return geaendert;
     }
@@ -1383,10 +1386,10 @@ fn details_zeigen(ui: &mut egui::Ui, ctx: &mut Kontext, t: &mut dyn TableLike, f
     let mut geaendert = false;
     let namen: Vec<String> = t.get(feld.name).and_then(|i| i.as_table_like()).map(|tl| tl.iter().map(|(k, _)| k.to_string()).collect()).unwrap_or_default();
     let mut pfad_id = ui.make_persistent_id((pfad, feld.name, "neu"));
-    egui::CollapsingHeader::new(RichText::new(format!("{} ({})", feld.titel, namen.len())).strong())
+    egui::CollapsingHeader::new(RichText::new(format!("{} ({})", gross(feld.titel), namen.len())).strong())
         .id_salt((pfad, feld.name))
         .show(ui, |ui| {
-            ui.label(RichText::new("Was man mit 'schau <name>' genauer ansehen kann.").color(GRAU).small());
+            ui.label(RichText::new(t!("Was man mit 'schau <name>' genauer ansehen kann.")).color(GRAU).small());
             let mut weg = None;
             for name in &namen {
                 let unterpfad = format!("{pfad}/{}/{name}", feld.name);
@@ -1394,11 +1397,11 @@ fn details_zeigen(ui: &mut egui::Ui, ctx: &mut Kontext, t: &mut dyn TableLike, f
                 egui::Frame::group(ui.style()).show(ui, |ui| {
                     ui.horizontal(|ui| {
                         ui.label(RichText::new(name).strong());
-                        if ui.small_button("✖").on_hover_text("Detail entfernen").clicked() {
+                        if ui.small_button("✖").on_hover_text(t!("Detail entfernen")).clicked() {
                             weg = Some(name.clone());
                         }
                         let ist_text = tl.get(name).is_some_and(|i| i.is_str());
-                        if ist_text && ui.small_button("ausführlich …").on_hover_text("Mit Wörtern, Sinnen und Unter-Details").clicked() {
+                        if ist_text && ui.small_button(t!("ausführlich …")).on_hover_text(t!("Mit Wörtern, Sinnen und Unter-Details")).clicked() {
                             let text = tl.get(name).and_then(|i| i.as_str()).unwrap_or_default().to_string();
                             let mut it = InlineTable::new();
                             it.insert("text", text_wert(&text));
@@ -1440,7 +1443,7 @@ fn details_zeigen(ui: &mut egui::Ui, ctx: &mut Kontext, t: &mut dyn TableLike, f
             ui.horizontal(|ui| {
                 pfad_id = pfad_id.with("name");
                 let mut neu: String = ui.data_mut(|d| d.get_temp::<String>(pfad_id)).unwrap_or_default();
-                crate::kontext::feld(ui, egui::TextEdit::singleline(&mut neu).hint_text("neues Detail, z.B. brunnen").desired_width(180.0));
+                crate::kontext::feld(ui, egui::TextEdit::singleline(&mut neu).hint_text(t!("neues Detail, z.B. brunnen")).desired_width(180.0));
                 let name = neu.trim().to_lowercase();
                 if ui.add_enabled(!name.is_empty() && !namen.contains(&name), egui::Button::new("+ Detail")).clicked() {
                     if t.get(feld.name).is_none() {
@@ -1486,12 +1489,12 @@ impl Inhalte {
     pub fn liste(&mut self, ui: &mut egui::Ui) {
         ui.add_space(4.0);
         egui::ComboBox::from_id_salt("inhalte_art")
-            .selected_text(RichText::new(format!("{} {}", self.art_def().symbol, self.art_def().titel)).strong())
+            .selected_text(RichText::new(format!("{} {}", self.art_def().symbol, self.art_def().titel())).strong())
             .width(240.0)
             .height(500.0)
             .show_ui(ui, |ui| {
                 for (i, a) in ARTEN.iter().enumerate() {
-                    if ui.selectable_label(self.art == i, format!("{} {}", a.symbol, a.titel)).clicked() && self.art != i {
+                    if ui.selectable_label(self.art == i, format!("{} {}", a.symbol, a.titel())).clicked() && self.art != i {
                         self.art = i;
                         self.auswahl = None;
                         self.suche.clear();
@@ -1500,34 +1503,34 @@ impl Inhalte {
             });
         let art = self.art_def();
         if !art.hilfe.is_empty() {
-            ui.label(RichText::new(art.hilfe).color(GRAU).small());
+            ui.label(RichText::new(begriff(art.hilfe)).color(GRAU).small());
         }
         ui.separator();
         if !art.hat_id() {
             // Feste Einstellungen: es gibt nur den einen Eintrag
             self.auswahl = self.orte(art).into_iter().next();
             if self.auswahl.is_none() {
-                ui.label(RichText::new("welt.toml fehlt oder hat Fehler.").color(ROT));
+                ui.label(RichText::new(t!("welt.toml fehlt oder hat Fehler.")).color(ROT));
             }
             return;
         }
         ui.horizontal(|ui| {
-            if ui.button("+ Neu").clicked() {
+            if ui.button(t!("+ Neu")).clicked() {
                 self.neu = Some(NeuDialog { id: String::new(), datei: self.standard_datei(art), kopie_von: None });
             }
             if let Some(o) = self.auswahl {
-                if ui.button("Kopieren").clicked() {
+                if ui.button(t!("Kopieren")).clicked() {
                     let (id, _) = self.titel(art, o);
                     let datei = self.dateien[o.datei].rel.clone();
                     let datei = if art.ablage == Ablage::EineDatei { format!("{}/{id}_kopie.toml", art.ordner) } else { datei };
                     self.neu = Some(NeuDialog { id: format!("{id}_kopie"), datei, kopie_von: Some(o) });
                 }
-                if ui.button("🗑 Löschen").clicked() {
+                if ui.button(t!("🗑 Löschen")).clicked() {
                     self.loeschen_fragen = Some(o);
                 }
             }
         });
-        crate::kontext::feld(ui, egui::TextEdit::singleline(&mut self.suche).hint_text("Suchen …").desired_width(f32::INFINITY));
+        crate::kontext::feld(ui, egui::TextEdit::singleline(&mut self.suche).hint_text(t!("Suchen …")).desired_width(f32::INFINITY));
         ui.separator();
         let such = self.suche.to_lowercase();
         let orte = self.orte(art);
@@ -1544,29 +1547,29 @@ impl Inhalte {
                 }
                 let vorlage = self.tabelle(art, o).and_then(|t| t.get("vorlage")).and_then(|i| i.as_bool()) == Some(true);
                 let text = if name.is_empty() { id.clone() } else { format!("{name}  ({id})") };
-                let text = if vorlage { RichText::new(format!("{text} [Vorlage]")).italics() } else { RichText::new(text) };
+                let text = if vorlage { RichText::new(tf!("{text} [Vorlage]")).italics() } else { RichText::new(text) };
                 let eintrag = ui.selectable_label(self.auswahl == Some(o), text);
                 if eintrag.clicked() {
                     self.auswahl = Some(o);
                 }
                 eintrag.context_menu(|ui| {
-                    if ui.button("Kopie anlegen").clicked() {
+                    if ui.button(t!("Kopie anlegen")).clicked() {
                         self.auswahl = Some(o);
                         let datei = self.dateien[o.datei].rel.clone();
                         let datei = if art.ablage == Ablage::EineDatei { format!("{}/{id}_kopie.toml", art.ordner) } else { datei };
                         self.neu = Some(NeuDialog { id: format!("{id}_kopie"), datei, kopie_von: Some(o) });
                         ui.close();
                     }
-                    if ui.button("📋 ID kopieren").on_hover_text("Zum Einfügen in andere Felder, z.B. bei Räumen").clicked() {
+                    if ui.button(t!("📋 ID kopieren")).on_hover_text(t!("Zum Einfügen in andere Felder, z.B. bei Räumen")).clicked() {
                         ui.ctx().copy_text(id.clone());
                         ui.close();
                     }
-                    if !name.is_empty() && ui.button("Name kopieren").clicked() {
+                    if !name.is_empty() && ui.button(t!("Name kopieren")).clicked() {
                         ui.ctx().copy_text(name.clone());
                         ui.close();
                     }
                     ui.separator();
-                    if ui.button("🗑 Löschen …").clicked() {
+                    if ui.button(t!("🗑 Löschen …")).clicked() {
                         self.auswahl = Some(o);
                         self.loeschen_fragen = Some(o);
                         ui.close();
@@ -1602,11 +1605,11 @@ impl Inhalte {
         self.dialoge(ui);
         let Some(o) = self.auswahl.filter(|o| self.tabelle(art, *o).is_some() || !art.hat_id()) else {
             ui.add_space(12.0);
-            ui.label(RichText::new(format!("{} {}", art.symbol, art.titel)).heading());
+            ui.label(RichText::new(format!("{} {}", art.symbol, art.titel())).heading());
             ui.add_space(6.0);
-            ui.label("Wähle links einen Eintrag aus oder lege mit „+ Neu“ einen an.");
+            ui.label(t!("Wähle links einen Eintrag aus oder lege mit „+ Neu“ einen an."));
             ui.add_space(6.0);
-            ui.label(RichText::new("Leere Felder werden nicht gespeichert – dann gilt der Standardwert oder die Vorlage (erbt). Graue Werte kommen aus der Vorlage.").color(GRAU));
+            ui.label(RichText::new(t!("Leere Felder werden nicht gespeichert – dann gilt der Standardwert oder die Vorlage (erbt). Graue Werte kommen aus der Vorlage.")).color(GRAU));
             return;
         };
         let geerbt = self.tabelle(art, o).map(|t| self.geerbt(art, t)).unwrap_or_default();
@@ -1634,7 +1637,7 @@ impl Inhalte {
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                 ui.horizontal(|ui| {
                     let (id, name) = (lies_text(&tabelle, "id"), lies_text(&tabelle, "name"));
-                    let titel = if art.hat_id() { if name.is_empty() { id } else { name } } else { art.titel.to_string() };
+                    let titel = if art.hat_id() { if name.is_empty() { id } else { name } } else { art.titel().to_string() };
                     ui.heading(format!("{} {titel}", art.symbol));
                     ui.label(RichText::new(&datei).color(GRAU).small());
                 });
@@ -1647,7 +1650,7 @@ impl Inhalte {
                 let fremd: Vec<String> = tabelle.iter().map(|(k, _)| k.to_string()).filter(|k| !bekannt.contains(k.as_str())).collect();
                 if !fremd.is_empty() {
                     ui.add_space(8.0);
-                    ui.label(RichText::new(format!("Weitere Felder in der Datei (bleiben erhalten): {}", fremd.join(", "))).color(GRAU).small());
+                    ui.label(RichText::new(tf!("Weitere Felder in der Datei (bleiben erhalten): {}", fremd.join(", "))).color(GRAU).small());
                 }
                 vorschau(ui, art, &mut tabelle, &ctx);
             });
@@ -1665,30 +1668,30 @@ impl Inhalte {
             let mut offen = true;
             let mut fertig = false;
             let dateien = self.dateien_fuer(art);
-            egui::Window::new(if d.kopie_von.is_some() { "Kopie anlegen" } else { "Neuer Eintrag" })
+            egui::Window::new(if d.kopie_von.is_some() { t!("Kopie anlegen") } else { t!("Neuer Eintrag") })
                 .collapsible(false)
                 .resizable(false)
                 .open(&mut offen)
                 .show(ui.ctx(), |ui| {
                     ui.horizontal(|ui| {
                         ui.label("ID:");
-                        crate::kontext::feld(ui, egui::TextEdit::singleline(&mut d.id).hint_text("z.B. eisenschwert").desired_width(200.0));
+                        crate::kontext::feld(ui, egui::TextEdit::singleline(&mut d.id).hint_text(t!("z.B. eisenschwert")).desired_width(200.0));
                     });
                     let gueltig = crate::welt::id_gueltig(&d.id);
                     let vergeben = self.ids_von(&[art.schluessel], true).contains(&d.id)
                         || (art.gruppe() == "monster" && self.ids_von(&["monster", "npc"], true).contains(&d.id));
                     if !d.id.is_empty() && !gueltig {
-                        ui.label(RichText::new("Nur Kleinbuchstaben, Ziffern und _ (keine Umlaute).").color(ROT));
+                        ui.label(RichText::new(t!("Nur Kleinbuchstaben, Ziffern und _ (keine Umlaute).")).color(ROT));
                     }
                     if vergeben {
-                        ui.label(RichText::new("Diese ID gibt es schon.").color(ROT));
+                        ui.label(RichText::new(t!("Diese ID gibt es schon.")).color(ROT));
                     }
                     if art.ablage == Ablage::EineDatei {
                         d.datei = format!("{}/{}.toml", art.ordner, if d.id.is_empty() { "neu" } else { &d.id });
-                        ui.label(RichText::new(format!("Datei: {}", d.datei)).color(GRAU));
+                        ui.label(RichText::new(tf!("Datei: {}", d.datei)).color(GRAU));
                     } else {
                         ui.horizontal(|ui| {
-                            ui.label("Datei:");
+                            ui.label(t!("Datei:"));
                             egui::ComboBox::from_id_salt("neu_datei").selected_text(&d.datei).width(260.0).show_ui(ui, |ui| {
                                 for f in &dateien {
                                     ui.selectable_value(&mut d.datei, f.clone(), f);
@@ -1696,15 +1699,15 @@ impl Inhalte {
                             });
                         });
                         ui.horizontal(|ui| {
-                            ui.label("oder neue Datei:");
+                            ui.label(t!("oder neue Datei:"));
                             crate::kontext::feld(ui, egui::TextEdit::singleline(&mut d.datei).desired_width(260.0));
                         });
                         if !d.datei.ends_with(".toml") {
-                            ui.label(RichText::new("Der Dateiname muss auf .toml enden.").color(ROT));
+                            ui.label(RichText::new(t!("Der Dateiname muss auf .toml enden.")).color(ROT));
                         }
                     }
                     let erlaubt = gueltig && !vergeben && d.datei.ends_with(".toml") && !d.datei.contains("..");
-                    if ui.add_enabled(erlaubt, egui::Button::new("Anlegen")).clicked() {
+                    if ui.add_enabled(erlaubt, egui::Button::new(t!("Anlegen"))).clicked() {
                         fertig = true;
                     }
                 });
@@ -1719,13 +1722,13 @@ impl Inhalte {
             let (id, name) = self.titel(art, o);
             let mut offen = true;
             let mut ja = false;
-            egui::Window::new("Löschen?").collapsible(false).resizable(false).open(&mut offen).show(ui.ctx(), |ui| {
-                ui.label(format!("{} '{}' wirklich löschen?", art.einzahl, if name.is_empty() { &id } else { &name }));
+            egui::Window::new(t!("Löschen?")).collapsible(false).resizable(false).open(&mut offen).show(ui.ctx(), |ui| {
+                ui.label(tf!("{} '{}' wirklich löschen?", gross(art.einzahl), if name.is_empty() { &id } else { &name }));
                 if art.ablage == Ablage::EineDatei {
-                    ui.label(RichText::new(format!("Die Datei {} wird beim Speichern gelöscht.", self.dateien[o.datei].rel)).color(GELB));
+                    ui.label(RichText::new(tf!("Die Datei {} wird beim Speichern gelöscht.", self.dateien[o.datei].rel)).color(GELB));
                 }
-                ui.label(RichText::new("Verweise darauf (z.B. in Räumen) musst du selbst entfernen.").color(GRAU));
-                if ui.button("Ja, löschen").clicked() {
+                ui.label(RichText::new(t!("Verweise darauf (z.B. in Räumen) musst du selbst entfernen.")).color(GRAU));
+                if ui.button(t!("Ja, löschen")).clicked() {
                     ja = true;
                 }
             });

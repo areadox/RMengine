@@ -7,6 +7,7 @@
 //! Beim Hochladen schickt der Editor nur geänderte Dateien. Der Server prüft sie
 //! zuerst in einer Kopie und übernimmt sie nur, wenn die Welt fehlerfrei lädt.
 
+use sprache_makro::{t, tf};
 use crate::fernwartung_protokoll::{self as p, Anfrage, Antwort};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -102,7 +103,7 @@ impl rustls::client::danger::ServerCertVerifier for Fingerabdruckpruefer {
         if self.erwartet.as_deref() == Some(fp.as_str()) {
             Ok(rustls::client::danger::ServerCertVerified::assertion())
         } else {
-            Err(rustls::Error::General("Fingerabdruck".into()))
+            Err(rustls::Error::General(t!("Fingerabdruck").into()))
         }
     }
     fn verify_tls12_signature(
@@ -150,11 +151,11 @@ impl Sitzung {
         let ziel = adresse_mit_port(adresse);
         let sockadresse = ziel
             .to_socket_addrs()
-            .map_err(|e| format!("Adresse '{ziel}' nicht gefunden: {e}"))?
+            .map_err(|e| tf!("Adresse '{ziel}' nicht gefunden: {e}"))?
             .next()
-            .ok_or_else(|| format!("Adresse '{ziel}' nicht gefunden"))?;
+            .ok_or_else(|| tf!("Adresse '{ziel}' nicht gefunden"))?;
         let tcp = TcpStream::connect_timeout(&sockadresse, Duration::from_secs(10))
-            .map_err(|e| format!("Keine Verbindung zu {ziel}: {e}\n(Läuft der Server? Ist der Port in der Firewall frei?)"))?;
+            .map_err(|e| tf!("Keine Verbindung zu {ziel}: {e}\n(Läuft der Server? Ist der Port in der Firewall frei?)"))?;
         let _ = tcp.set_read_timeout(Some(Duration::from_secs(180)));
         let _ = tcp.set_write_timeout(Some(Duration::from_secs(60)));
 
@@ -181,7 +182,7 @@ impl Sitzung {
                 return Err(match (gesehen, fingerabdruck) {
                     (Some(g), None) => VerbindungsFehler::NeuerFingerabdruck(g),
                     (Some(g), Some(e)) if g != e => VerbindungsFehler::FalscherFingerabdruck { erwartet: e.into(), bekommen: g },
-                    _ => VerbindungsFehler::Text(format!("Verschlüsselte Verbindung fehlgeschlagen: {e}")),
+                    _ => VerbindungsFehler::Text(tf!("Verschlüsselte Verbindung fehlgeschlagen: {e}")),
                 });
             }
         }
@@ -199,7 +200,7 @@ impl Sitzung {
                 Ok(sitzung)
             }
             Antwort::Fehler { text } => Err(VerbindungsFehler::Text(text)),
-            _ => Err(VerbindungsFehler::Text("Unerwartete Antwort vom Server.".into())),
+            _ => Err(VerbindungsFehler::Text(t!("Unerwartete Antwort vom Server.").into())),
         }
     }
 
@@ -207,14 +208,14 @@ impl Sitzung {
         let mut zeile = serde_json::to_vec(a).map_err(|e| e.to_string())?;
         zeile.push(b'\n');
         let s = self.strom.get_mut();
-        s.write_all(&zeile).map_err(|e| format!("Senden fehlgeschlagen: {e}"))?;
+        s.write_all(&zeile).map_err(|e| tf!("Senden fehlgeschlagen: {e}"))?;
         s.flush().map_err(|e| e.to_string())?;
         let mut puffer = Vec::new();
-        (&mut self.strom).take(p::MAX_NACHRICHT).read_until(b'\n', &mut puffer).map_err(|e| format!("Empfangen fehlgeschlagen: {e}"))?;
+        (&mut self.strom).take(p::MAX_NACHRICHT).read_until(b'\n', &mut puffer).map_err(|e| tf!("Empfangen fehlgeschlagen: {e}"))?;
         if puffer.is_empty() {
-            return Err("Der Server hat die Verbindung beendet.".into());
+            return Err(t!("Der Server hat die Verbindung beendet.").into());
         }
-        serde_json::from_slice(&puffer).map_err(|e| format!("Unverständliche Antwort vom Server: {e}"))
+        serde_json::from_slice(&puffer).map_err(|e| tf!("Unverständliche Antwort vom Server: {e}"))
     }
 }
 
@@ -268,10 +269,10 @@ pub fn holen(ordner: &Path, adresse: &str, fingerabdruck: &str, schluessel: &str
     let dateien = match s.anfrage(&Anfrage::Holen)? {
         Antwort::Dateien { dateien } => dateien,
         Antwort::Fehler { text } => return Err(VerbindungsFehler::Text(text)),
-        _ => return Err(VerbindungsFehler::Text("Unerwartete Antwort vom Server.".into())),
+        _ => return Err(VerbindungsFehler::Text(t!("Unerwartete Antwort vom Server.").into())),
     };
     if !dateien.contains_key("welt.toml") {
-        return Err(VerbindungsFehler::Text("Auf dem Server fehlt welt.toml.".into()));
+        return Err(VerbindungsFehler::Text(t!("Auf dem Server fehlt welt.toml.").into()));
     }
     let daten = ordner.join("daten");
     // Lokale Welt-Dateien, die es auf dem Server nicht (mehr) gibt, entfernen
@@ -297,7 +298,7 @@ pub fn holen(ordner: &Path, adresse: &str, fingerabdruck: &str, schluessel: &str
         dateien: dateien.iter().map(|(k, v)| (k.clone(), p::hash(v))).collect(),
     };
     kopie.speichern(ordner)?;
-    Ok(format!(
+    Ok(tf!(
         "{} Dateien von '{}' geholt (Engine {}, {} Spieler online).",
         dateien.len(),
         s.welt,
@@ -323,7 +324,7 @@ pub fn hochladen(
     let mut kopie: Arbeitskopie = serde_json::from_str(&text).map_err(|e| e.to_string())?;
     let aenderungen = lokale_aenderungen(ordner, &kopie);
     if aenderungen.is_empty() {
-        return Ok(Hochgeladen::Fertig { ok: true, text: "Es gibt keine Änderungen zum Hochladen.".into() });
+        return Ok(Hochgeladen::Fertig { ok: true, text: t!("Es gibt keine Änderungen zum Hochladen.").into() });
     }
     let erwartet: BTreeMap<String, Option<String>> =
         aenderungen.keys().map(|p| (p.clone(), kopie.dateien.get(p).cloned())).collect();
@@ -350,10 +351,10 @@ pub fn hochladen(
                 .iter()
                 .map(|(p, i)| format!("  {} {p}", if i.is_some() { "⬆" } else { "✖" }))
                 .collect();
-            Ok(Hochgeladen::Fertig { ok, text: format!("{text}\n\nDateien:\n{}", liste.join("\n")) })
+            Ok(Hochgeladen::Fertig { ok, text: tf!("{text}\n\nDateien:\n{}", liste.join("\n")) })
         }
         Antwort::Fehler { text } => Err(VerbindungsFehler::Text(text)),
-        _ => Err(VerbindungsFehler::Text("Unerwartete Antwort vom Server.".into())),
+        _ => Err(VerbindungsFehler::Text(t!("Unerwartete Antwort vom Server.").into())),
     }
 }
 
@@ -363,7 +364,7 @@ pub fn einfach(kopie: &Arbeitskopie, schluessel: &str, a: Anfrage) -> Result<(bo
     match s.anfrage(&a)? {
         Antwort::Bericht { ok, text } => Ok((ok, text)),
         Antwort::Fehler { text } => Ok((false, text)),
-        _ => Ok((false, "Unerwartete Antwort vom Server.".into())),
+        _ => Ok((false, t!("Unerwartete Antwort vom Server.").into())),
     }
 }
 
@@ -371,8 +372,8 @@ pub fn einfach(kopie: &Arbeitskopie, schluessel: &str, a: Anfrage) -> Result<(bo
 pub fn fehlertext(f: &VerbindungsFehler) -> String {
     match f {
         VerbindungsFehler::Text(t) => t.clone(),
-        VerbindungsFehler::NeuerFingerabdruck(fp) => format!("Neuer Server mit Fingerabdruck {fp}"),
-        VerbindungsFehler::FalscherFingerabdruck { erwartet, bekommen } => format!(
+        VerbindungsFehler::NeuerFingerabdruck(fp) => tf!("Neuer Server mit Fingerabdruck {fp}"),
+        VerbindungsFehler::FalscherFingerabdruck { erwartet, bekommen } => tf!(
             "ACHTUNG: Der Server zeigt einen anderen Fingerabdruck als beim letzten Mal!\n\
              Erwartet: {erwartet}\nBekommen: {bekommen}\n\n\
              Das passiert, wenn auf dem Server das Zertifikat neu erzeugt wurde – oder wenn sich\n\

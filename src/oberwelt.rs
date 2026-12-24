@@ -12,6 +12,7 @@
 //! Koordinaten: x = Spalte, y = Zeile in der Textdatei, beide ab 1 gezählt.
 //! Norden ist oben.
 
+use sprache_makro::{t, tf};
 use crate::daten::{RaumDef, Richtung};
 use crate::karte::Zelle;
 use crate::text::{self, aufzaehlen};
@@ -72,7 +73,7 @@ pub struct OberweltConfig {
 impl Default for OberweltConfig {
     fn default() -> Self {
         OberweltConfig {
-            name: "Oberwelt".into(),
+            name: t!("Oberwelt").into(),
             karte: "karte.txt".into(),
             sicht: 6,
             anzeige_breite: 8,
@@ -217,14 +218,14 @@ pub fn laden(ordner: &Path, fehler: &mut Vec<String>) -> Option<Oberwelt> {
     let inhalt = match fs::read_to_string(&pfad) {
         Ok(i) => i,
         Err(e) => {
-            fehler.push(format!("Kann 'oberwelt/oberwelt.toml' nicht lesen: {e}"));
+            fehler.push(tf!("Kann 'oberwelt/oberwelt.toml' nicht lesen: {e}"));
             return None;
         }
     };
     let datei: OberweltDatei = match toml::from_str(&inhalt) {
         Ok(d) => d,
         Err(e) => {
-            fehler.push(format!("Fehler in 'oberwelt/oberwelt.toml':\n{}", crate::daten::toml_fehler_uebersetzen(&e)));
+            fehler.push(tf!("Fehler in 'oberwelt/oberwelt.toml':\n{}", crate::daten::toml_fehler_uebersetzen(&e)));
             return None;
         }
     };
@@ -233,7 +234,7 @@ pub fn laden(ordner: &Path, fehler: &mut Vec<String>) -> Option<Oberwelt> {
     let bild = match fs::read_to_string(&karten_pfad) {
         Ok(b) => b,
         Err(e) => {
-            fehler.push(format!("Kann die Karte 'oberwelt/{}' nicht lesen: {e}", datei.oberwelt.karte));
+            fehler.push(tf!("Kann die Karte 'oberwelt/{}' nicht lesen: {e}", datei.oberwelt.karte));
             return None;
         }
     };
@@ -253,14 +254,14 @@ pub fn laden(ordner: &Path, fehler: &mut Vec<String>) -> Option<Oberwelt> {
                     fehler.push(format!("{wo}: 'name' fehlt."));
                 }
                 if f.symbol.chars().count() > 1 {
-                    fehler.push(format!("{wo}: 'symbol' muss genau ein Zeichen sein."));
+                    fehler.push(tf!("{wo}: 'symbol' muss genau ein Zeichen sein."));
                 }
                 if !f.farbe.is_empty() && !text::ist_farbe(&f.farbe) {
-                    fehler.push(format!("{wo}: unbekannte Farbe '{}'.", f.farbe));
+                    fehler.push(tf!("{wo}: unbekannte Farbe '{}'.", f.farbe));
                 }
                 felder.insert(z, f);
             }
-            _ => fehler.push(format!(
+            _ => fehler.push(tf!(
                 "oberwelt.toml: [feld.\"{zeichen}\"] – ein Feld muss genau ein Zeichen sein."
             )),
         }
@@ -271,7 +272,7 @@ pub fn laden(ordner: &Path, fehler: &mut Vec<String>) -> Option<Oberwelt> {
     for (zeile, z) in gitter.iter().enumerate() {
         for (spalte, c) in z.iter().enumerate() {
             if *c != ' ' && !felder.contains_key(c) && gemeldet.insert(*c) {
-                fehler.push(format!(
+                fehler.push(tf!(
                     "{kartenname}, Zeile {}, Spalte {}: Das Zeichen '{c}' ist in oberwelt.toml nicht als [feld.\"{c}\"] erklärt.",
                     zeile + 1,
                     spalte + 1
@@ -291,27 +292,27 @@ pub fn laden(ordner: &Path, fehler: &mut Vec<String>) -> Option<Oberwelt> {
     };
 
     if !["kompakt", "weit"].contains(&ow.cfg.stil.as_str()) {
-        fehler.push("oberwelt.toml: 'stil' muss \"kompakt\" oder \"weit\" sein.".into());
+        fehler.push(t!("oberwelt.toml: 'stil' muss \"kompakt\" oder \"weit\" sein.").into());
     }
     let mut belegt = BTreeSet::new();
     for e in &ow.eingaenge {
-        let wo = format!("oberwelt.toml, Eingang '{}' ({}, {})", e.name, e.x, e.y);
+        let wo = tf!("oberwelt.toml, Eingang '{}' ({}, {})", e.name, e.x, e.y);
         if !ow.begehbar(e.x, e.y) {
-            fehler.push(format!(
+            fehler.push(tf!(
                 "{wo}: An dieser Stelle der Karte ist kein begehbares Feld (Karte: {} Spalten x {} Zeilen).",
                 ow.breite, ow.hoehe
             ));
         }
         if !belegt.insert((e.x, e.y)) {
-            fehler.push(format!("{wo}: An dieser Stelle gibt es schon einen Eingang."));
+            fehler.push(tf!("{wo}: An dieser Stelle gibt es schon einen Eingang."));
         }
         if e.symbol.chars().count() != 1 {
-            fehler.push(format!("{wo}: 'symbol' muss genau ein Zeichen sein."));
+            fehler.push(tf!("{wo}: 'symbol' muss genau ein Zeichen sein."));
         }
     }
     for o in &ow.orte {
         if ow.feld(o.x, o.y).is_none() {
-            fehler.push(format!(
+            fehler.push(tf!(
                 "oberwelt.toml, Ort '{}' ({}, {}): liegt außerhalb der Karte oder auf einem Leerzeichen.",
                 o.name, o.x, o.y
             ));
@@ -465,7 +466,7 @@ impl Oberwelt {
             absaetze.push(fern);
         }
         if let Some(e) = eingang {
-            absaetze.push(format!("{{hellgelb}}Hier geht es hinein: {} ({{fett}}rein{{/}}{{hellgelb}}){{/}}", e.name));
+            absaetze.push(tf!("{{hellgelb}}Hier geht es hinein: {} ({{fett}}rein{{/}}{{hellgelb}}){{/}}", e.name));
         }
 
         let (symbol, farbe) = self.symbol(x, y).unwrap_or(('?', String::new()));
@@ -539,7 +540,7 @@ impl Oberwelt {
         }
         let saetze: Vec<String> = gruppen
             .into_iter()
-            .map(|(was, richtungen)| format!("Im {} siehst du {}.", aufzaehlen(&richtungen), was))
+            .map(|(was, richtungen)| tf!("Im {} siehst du {}.", aufzaehlen(&richtungen), was))
             .collect();
         saetze.join(" ")
     }
@@ -559,8 +560,8 @@ impl Oberwelt {
             }
             let r = richtung_zu(dx, -dy);
             let abstand = ((dx * dx + dy * dy) as f64).sqrt();
-            let wie_weit = if abstand < 2.5 { "Ganz in der Nähe" } else if abstand < 5.0 { "Nicht weit entfernt" } else { "In der Ferne" };
-            saetze.push(format!("{wie_weit} im {} liegt {{hellgelb}}{name}{{/}}.", r.anzeige()));
+            let wie_weit = if abstand < 2.5 { t!("Ganz in der Nähe") } else if abstand < 5.0 { t!("Nicht weit entfernt") } else { t!("In der Ferne") };
+            saetze.push(tf!("{wie_weit} im {} liegt {{hellgelb}}{name}{{/}}.", r.anzeige()));
         }
         saetze.join(" ")
     }
@@ -614,7 +615,7 @@ impl Oberwelt {
         }
 
         let feldname = self.feld(x, y).map(|f| f.name.clone()).unwrap_or_default();
-        let mut aus = format!("{{grau}}[{} – {feldname} – Sicht {weite}]{{/}}\n", self.cfg.name);
+        let mut aus = tf!("{{grau}}[{} – {feldname} – Sicht {weite}]{{/}}\n", self.cfg.name);
         if kompakt {
             aus.push_str(&crate::karte::rahmen(&gitter));
         } else {
@@ -628,7 +629,7 @@ impl Oberwelt {
             }
         }
         if mit_legende {
-            let mut teile = vec![format!("{{hellgelb}}{ich}{{/}} du"), "{hellmagenta}@{/} andere".to_string()];
+            let mut teile = vec![tf!("{{hellgelb}}{ich}{{/}} du"), t!("{hellmagenta}@{/} andere").to_string()];
             for (sym, farbe, name) in orte_gesehen {
                 let eintrag = format!("{} {name}", farbig(sym, &farbe));
                 if !teile.contains(&eintrag) {
@@ -656,7 +657,7 @@ impl Oberwelt {
 
     /// Die ganze Oberwelt auf einen Blick (ein Zeichen pro Feld).
     pub fn weltkarte(&self, x: i32, y: i32) -> String {
-        let mut aus = format!("{{fett}}{}{{/}}  {{grau}}(Norden ist oben, X = du){{/}}\n", self.cfg.name);
+        let mut aus = tf!("{{fett}}{}{{/}}  {{grau}}(Norden ist oben, X = du){{/}}\n", self.cfg.name);
         for ty in 1..=self.hoehe {
             let mut z = String::new();
             for tx in 1..=self.breite {

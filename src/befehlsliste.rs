@@ -151,6 +151,102 @@ pub const EINGEBAUT: &[Eingebaut] = &[
     b("speichernalle", &["speichernalle"], "admin", ADMIN, "speichernalle", "Alle Spieler sofort speichern", false),
 ];
 
+/// Zusätzliche Wörter in englischen Welten (sprache = "en" in welt.toml), das erste ist dort der Hauptname.
+/// Die deutschen Wörter gelten weiterhin.
+const ENGLISCH: &[(&str, &[&str])] = &[
+    ("schau", &["look", "examine", "l", "x"]),
+    ("riech", &["smell"]),
+    ("hoer", &["listen"]),
+    ("taste", &["touch", "feel"]),
+    ("gehe", &["go", "walk"]),
+    ("karte", &["map"]),
+    ("weltkarte", &["worldmap"]),
+    ("zeit", &["time", "weather"]),
+    ("oeffnen", &["open"]),
+    ("schliessen", &["close"]),
+    ("aufschliessen", &["unlock"]),
+    ("abschliessen", &["lock"]),
+    ("nimm", &["take", "get"]),
+    ("lege", &["drop"]),
+    ("inventar", &["inventory", "i", "inv"]),
+    ("stecke", &["put"]),
+    ("anlegen", &["wear", "wield", "equip"]),
+    ("ausziehen", &["remove"]),
+    ("benutze", &["use", "drink", "eat"]),
+    ("gib", &["give"]),
+    ("sage", &["say"]),
+    ("frage", &["ask"]),
+    ("rede", &["talk"]),
+    ("emote", &["emote", "me"]),
+    ("rufe", &["shout", "yell"]),
+    ("wer", &["who"]),
+    ("toete", &["kill", "attack"]),
+    ("schaetze", &["consider", "con"]),
+    ("ausweichen", &["dodge", "duck"]),
+    ("haltung", &["stance"]),
+    ("flieh", &["flee"]),
+    ("stopp", &["stop"]),
+    ("wiederbeleben", &["revive"]),
+    ("aufgeben", &["release"]),
+    ("zauber", &["spells"]),
+    ("zaubere", &["cast"]),
+    ("spezial", &["special", "technique"]),
+    ("bereite", &["ready"]),
+    ("wirkungen", &["effects", "affects", "buffs"]),
+    ("waren", &["shop", "goods"]),
+    ("kaufe", &["buy"]),
+    ("verkaufe", &["sell"]),
+    ("lerne", &["learn"]),
+    ("geld", &["money"]),
+    ("aufgaben", &["quests", "quest", "journal"]),
+    ("annehmen", &["accept"]),
+    ("abgeben", &["turnin", "handin"]),
+    ("abbrechen", &["abandon"]),
+    ("rasse", &["race"]),
+    ("gilde", &["guild"]),
+    ("beruf", &["professions", "profession"]),
+    ("beitreten", &["join"]),
+    ("austreten", &["resign"]),
+    ("spielstand", &["score", "sc", "status", "stats"]),
+    ("steigere", &["raise", "train"]),
+    ("fertigkeiten", &["skills"]),
+    ("spielerbuch", &["settings", "options"]),
+    ("lies", &["read"]),
+    ("farbe", &["colour", "color"]),
+    ("speichern", &["save"]),
+    ("hilfe", &["help"]),
+    ("ende", &["quit", "exit"]),
+    ("neuladen", &["reload"]),
+    ("pruefen", &["check"]),
+    ("wo", &["where"]),
+    ("springe", &["goto"]),
+    ("erschaffe", &["create"]),
+    ("beschwoere", &["summon"]),
+    ("liste", &["list"]),
+    ("zuruecksetzen", &["reset"]),
+    ("rolle", &["role"]),
+    ("rauswerfen", &["kick"]),
+    ("verkuende", &["announce"]),
+    ("lehre", &["teach"]),
+    ("erfahrung", &["giveexp"]),
+    ("gebegeld", &["givemoney"]),
+    ("speichernalle", &["saveall"]),
+];
+
+pub fn standard_woerter(id: &str) -> Vec<String> {
+    let mut w: Vec<&str> = if crate::sprache::en() { englisch(id).to_vec() } else { Vec::new() };
+    for x in finde(id).map(|e| e.woerter).unwrap_or_default() {
+        if !w.contains(x) {
+            w.push(x);
+        }
+    }
+    w.into_iter().map(str::to_string).collect()
+}
+
+pub fn englisch(id: &str) -> &'static [&'static str] {
+    ENGLISCH.iter().find(|(i, _)| *i == id).map(|(_, w)| *w).unwrap_or_default()
+}
+
 pub fn finde(id: &str) -> Option<&'static Eingebaut> {
     EINGEBAUT.iter().find(|e| e.id == id)
 }

@@ -14,6 +14,7 @@
 //! - Änderungen werden zuerst in einer Kopie geprüft und nur übernommen, wenn
 //!   die Welt fehlerfrei lädt.
 
+use sprache_makro::{t, tf};
 use crate::befehle;
 use crate::daten;
 use crate::fernwartung_protokoll::{self as p, Anfrage, Antwort};
@@ -74,12 +75,16 @@ pub fn fingerabdruck(daten_ordner: &Path) -> Option<String> {
 
 /// Schreibt fernwartung.toml (nur für den Besitzer lesbar).
 fn konfig_schreiben(daten_ordner: &Path, konfig: &Konfig) -> Result<(), String> {
-    let text = format!(
+    let kopf = if crate::sprache::en() {
+        "# Remote maintenance for the world editor\n\
+         # Switch on/new key: 'remote on' or 'remote new' in the server console\n\
+         # (or 'rmengine --remote'). Switch off: aktiv = false\n"
+    } else {
         "# Fernwartung für den Welteditor\n\
          # Einschalten/neuer Schlüssel: in der Server-Konsole 'fernwartung ein' bzw. 'fernwartung neu'\n\
-         # (oder 'rmengine --fernwartung'). Abschalten: aktiv = false\n{}",
-        toml::to_string(konfig).map_err(|e| e.to_string())?
-    );
+         # (oder 'rmengine --fernwartung'). Abschalten: aktiv = false\n"
+    };
+    let text = format!("{kopf}{}", toml::to_string(konfig).map_err(|e| e.to_string())?);
     let pfad = konfig_pfad(daten_ordner);
     fs::write(&pfad, text).map_err(|e| format!("{}: {e}", pfad.display()))?;
     #[cfg(unix)]
@@ -119,20 +124,20 @@ fn neuer_schluessel(daten_ordner: &Path) -> Result<(Konfig, String), String> {
 }
 
 fn schluessel_anzeigen(daten_ordner: &Path, konfig: &Konfig, schluessel: &str) {
-    println!("\nFernwartung eingeschaltet.\n");
-    println!("  Port:              {}   (in der Firewall freigeben)", konfig.port);
-    println!("  Zugangsschlüssel:  {schluessel}");
-    println!("                     (wird nur jetzt angezeigt – gut aufheben!)");
+    println!("{}", t!("\nFernwartung eingeschaltet.\n"));
+    println!("{}", tf!("  Port:              {}   (in der Firewall freigeben)", konfig.port));
+    println!("{}", tf!("  Zugangsschlüssel:  {schluessel}"));
+    println!("{}", t!("                     (wird nur jetzt angezeigt – gut aufheben!)"));
     println!("  Fingerabdruck:     {}", fingerabdruck(daten_ordner).unwrap_or_default());
-    println!("\nIm Welteditor: 🌐 Server → Adresse dieses Rechners, Port {} und den Schlüssel eingeben.", konfig.port);
-    println!("Der Editor zeigt beim ersten Verbinden den Fingerabdruck – er muss mit dem oben übereinstimmen.");
+    println!("{}", tf!("\nIm Welteditor: 🌐 Server → Adresse dieses Rechners, Port {} und den Schlüssel eingeben.", konfig.port));
+    println!("{}", t!("Der Editor zeigt beim ersten Verbinden den Fingerabdruck – er muss mit dem oben übereinstimmen."));
 }
 
 /// `rmengine --fernwartung`: einschalten und einen neuen Zugangsschlüssel erzeugen.
 pub fn einrichten(daten_ordner: &Path) -> Result<(), String> {
     let (konfig, schluessel) = neuer_schluessel(daten_ordner)?;
     schluessel_anzeigen(daten_ordner, &konfig, &schluessel);
-    println!("Starte den Server (neu), damit die Fernwartung aktiv wird.");
+    println!("{}", t!("Starte den Server (neu), damit die Fernwartung aktiv wird."));
     Ok(())
 }
 
@@ -158,7 +163,7 @@ pub fn konsole(welt: &GeteilteWelt, daten_ordner: &Path, was: &str) {
                     Some(mut k) => {
                         k.aktiv = true;
                         konfig_schreiben(daten_ordner, &k)?;
-                        println!("Fernwartung eingeschaltet (Zugangsschlüssel unverändert, einen neuen gibt es mit 'fernwartung neu').");
+                        println!("{}", t!("Fernwartung eingeschaltet (Zugangsschlüssel unverändert, einen neuen gibt es mit 'fernwartung neu')."));
                     }
                     None => {
                         let (k, s) = neuer_schluessel(daten_ordner)?;
@@ -166,38 +171,36 @@ pub fn konsole(welt: &GeteilteWelt, daten_ordner: &Path, was: &str) {
                     }
                 }
             }
-            "neu" | "schluessel" => {
+            "neu" | "new" | "schluessel" => {
                 let (k, s) = neuer_schluessel(daten_ordner)?;
                 schluessel_anzeigen(daten_ordner, &k, &s);
-                println!("Der alte Schlüssel gilt ab sofort nicht mehr.");
+                println!("{}", t!("Der alte Schlüssel gilt ab sofort nicht mehr."));
             }
             "aus" | "off" => {
                 if abschalten(daten_ordner)? {
                     if LAEUFT.load(Ordering::SeqCst) {
                         STOPP.notify_one();
                     }
-                    println!("Fernwartung abgeschaltet.");
+                    println!("{}", t!("Fernwartung abgeschaltet."));
                 } else {
-                    println!("Die Fernwartung war nicht eingerichtet.");
+                    println!("{}", t!("Die Fernwartung war nicht eingerichtet."));
                 }
                 return Ok(());
             }
             "" => {
                 match konfig_laden(daten_ordner) {
-                    Some(k) if k.aktiv && !k.schluessel_hash.is_empty() => println!(
-                        "Fernwartung ist eingeschaltet, Port {}{}. Fingerabdruck: {}",
+                    Some(k) if k.aktiv && !k.schluessel_hash.is_empty() => println!("{}", tf!("Fernwartung ist eingeschaltet, Port {}{}. Fingerabdruck: {}",
                         k.port,
-                        if LAEUFT.load(Ordering::SeqCst) { "" } else { " (läuft gerade nicht – Port belegt?)" },
-                        fingerabdruck(daten_ordner).unwrap_or_default()
-                    ),
-                    Some(_) => println!("Fernwartung ist abgeschaltet. Einschalten: fernwartung ein"),
-                    None => println!("Fernwartung ist nicht eingerichtet. Einschalten: fernwartung ein"),
+                        if LAEUFT.load(Ordering::SeqCst) { "" } else { t!(" (läuft gerade nicht – Port belegt?)") },
+                        fingerabdruck(daten_ordner).unwrap_or_default())),
+                    Some(_) => println!("{}", t!("Fernwartung ist abgeschaltet. Einschalten: fernwartung ein")),
+                    None => println!("{}", t!("Fernwartung ist nicht eingerichtet. Einschalten: fernwartung ein")),
                 }
-                println!("Befehle: fernwartung ein | neu (neuer Schlüssel) | aus");
+                println!("{}", t!("Befehle: fernwartung ein | neu (neuer Schlüssel) | aus"));
                 return Ok(());
             }
             _ => {
-                println!("Benutzung: fernwartung [ein|neu|aus]");
+                println!("{}", t!("Benutzung: fernwartung [ein|neu|aus]"));
                 return Ok(());
             }
         }
@@ -208,7 +211,7 @@ pub fn konsole(welt: &GeteilteWelt, daten_ordner: &Path, was: &str) {
         Ok(())
     })();
     if let Err(e) = ergebnis {
-        println!("Fernwartung: {e}");
+        println!("{}", tf!("Fernwartung: {e}"));
     }
 }
 
@@ -228,22 +231,20 @@ async fn lauschen(welt: GeteilteWelt) {
     let tls = match tls_config(&ordner) {
         Ok(t) => t,
         Err(e) => {
-            eprintln!("Fernwartung: kann nicht starten: {e}");
+            eprintln!("{}", tf!("Fernwartung: kann nicht starten: {e}"));
             return;
         }
     };
     let listener = match TcpListener::bind(("0.0.0.0", konfig.port)).await {
         Ok(l) => l,
         Err(e) => {
-            eprintln!("Fernwartung: Port {} ist nicht verfügbar: {e}", konfig.port);
+            eprintln!("{}", tf!("Fernwartung: Port {} ist nicht verfügbar: {e}", konfig.port));
             return;
         }
     };
-    println!(
-        "Fernwartung aktiv auf Port {} (Fingerabdruck {}).",
+    println!("{}", tf!("Fernwartung aktiv auf Port {} (Fingerabdruck {}).",
         konfig.port,
-        fingerabdruck(&ordner).unwrap_or_default()
-    );
+        fingerabdruck(&ordner).unwrap_or_default()));
     let annehmer = tokio_rustls::TlsAcceptor::from(tls);
     loop {
         let (sock, adresse) = tokio::select! {
@@ -252,7 +253,7 @@ async fn lauschen(welt: GeteilteWelt) {
                 Err(_) => continue,
             },
             _ = STOPP.notified() => {
-                println!("Fernwartung beendet.");
+                println!("{}", t!("Fernwartung beendet."));
                 return;
             }
         };
@@ -266,9 +267,9 @@ async fn lauschen(welt: GeteilteWelt) {
             if let Err(e) = verbindung(sock, annehmer, welt, konfig, adresse.to_string()).await {
                 if e.contains("HandshakeFailure") || e.contains("CertificateUnknown") || e.contains("BadCertificate") {
                     // Der Editor hat nur den Fingerabdruck abgefragt oder ihn nicht akzeptiert
-                    println!("Fernwartung {adresse}: Verbindung ohne Anmeldung beendet (Fingerabdruck-Prüfung im Editor).");
+                    println!("{}", tf!("Fernwartung {adresse}: Verbindung ohne Anmeldung beendet (Fingerabdruck-Prüfung im Editor)."));
                 } else {
-                    eprintln!("Fernwartung {adresse}: {e}");
+                    eprintln!("{}", tf!("Fernwartung {adresse}: {e}"));
                 }
             }
         });
@@ -296,7 +297,7 @@ async fn lesen<R: tokio::io::AsyncBufRead + Unpin>(r: &mut R) -> Result<Option<A
     if n == 0 {
         return Ok(None);
     }
-    serde_json::from_slice(&puffer).map(Some).map_err(|e| format!("Unverständliche Anfrage: {e}"))
+    serde_json::from_slice(&puffer).map(Some).map_err(|e| tf!("Unverständliche Anfrage: {e}"))
 }
 
 async fn senden<W: tokio::io::AsyncWrite + Unpin>(w: &mut W, a: &Antwort) -> Result<(), String> {
@@ -315,7 +316,7 @@ async fn verbindung(
 ) -> Result<(), String> {
     let tls = tokio::time::timeout(Duration::from_secs(15), annehmer.accept(sock))
         .await
-        .map_err(|_| "Zeitüberschreitung beim Verbindungsaufbau".to_string())?
+        .map_err(|_| t!("Zeitüberschreitung beim Verbindungsaufbau").to_string())?
         .map_err(|e| e.to_string())?;
     let (r, mut w) = tokio::io::split(tls);
     let mut leser = BufReader::new(r);
@@ -323,7 +324,7 @@ async fn verbindung(
     // Anmeldung
     let anmeldung = tokio::time::timeout(Duration::from_secs(30), lesen(&mut leser))
         .await
-        .map_err(|_| "keine Anmeldung".to_string())??;
+        .map_err(|_| t!("keine Anmeldung").to_string())??;
     match anmeldung {
         Some(Anfrage::Anmelden { schluessel, .. })
             if spieler::passwort_hash(schluessel.trim(), &konfig.salz) == konfig.schluessel_hash =>
@@ -332,14 +333,14 @@ async fn verbindung(
                 let w = sperren(&welt);
                 (update::VERSION.to_string(), w.d.welt.name.clone(), w.spieler.len())
             };
-            println!("Fernwartung: Anmeldung von {adresse}");
+            println!("{}", tf!("Fernwartung: Anmeldung von {adresse}"));
             senden(&mut w, &Antwort::Angemeldet { version, welt: name, spieler_online: online }).await?;
         }
         _ => {
             // Falsche Versuche bremsen
             tokio::time::sleep(Duration::from_secs(3)).await;
-            println!("Fernwartung: falscher Zugangsschlüssel von {adresse}");
-            senden(&mut w, &Antwort::Fehler { text: "Der Zugangsschlüssel stimmt nicht.".into() }).await?;
+            println!("{}", tf!("Fernwartung: falscher Zugangsschlüssel von {adresse}"));
+            senden(&mut w, &Antwort::Fehler { text: t!("Der Zugangsschlüssel stimmt nicht.").into() }).await?;
             return Ok(());
         }
     }
@@ -417,7 +418,7 @@ fn aenderungen_anwenden(ordner: &Path, aenderungen: &BTreeMap<String, Option<Str
 fn pruef_bericht(ergebnis: &Result<daten::Daten, Vec<String>>) -> (bool, String) {
     match ergebnis {
         Ok(d) => {
-            let mut t = format!(
+            let mut t = tf!(
                 "Alles in Ordnung: {} Räume, {} Gegenstände, {} Monster, {} Zauber.",
                 d.raeume.len(),
                 d.gegenstaende.keys().filter(|k| !k.starts_with("leiche:")).count(),
@@ -429,7 +430,7 @@ fn pruef_bericht(ergebnis: &Result<daten::Daten, Vec<String>>) -> (bool, String)
             }
             (true, t)
         }
-        Err(f) => (false, format!("{} Fehler:\n{}", f.len(), f.iter().map(|x| format!("✗ {x}")).collect::<Vec<_>>().join("\n"))),
+        Err(f) => (false, tf!("{} Fehler:\n{}", f.len(), f.iter().map(|x| format!("✗ {x}")).collect::<Vec<_>>().join("\n"))),
     }
 }
 
@@ -438,21 +439,21 @@ fn welt_neu_laden(welt: &GeteilteWelt) -> (bool, String) {
     let mut w = sperren(welt);
     match w.neuladen() {
         Ok(warnungen) => {
-            w.sende_alle("{grau}[Die Welt verändert sich ...]{/}", &[]);
+            w.sende_alle(t!("{grau}[Die Welt verändert sich ...]{/}"), &[]);
             for id in w.spieler.keys().copied().collect::<Vec<_>>() {
                 befehle::raum_anzeigen(&w, id);
                 befehle::prompt(&w, id);
             }
-            (true, format!("Im laufenden Spiel neu geladen ({} Spieler online, {} Hinweise).", w.spieler.len(), warnungen.len()))
+            (true, tf!("Im laufenden Spiel neu geladen ({} Spieler online, {} Hinweise).", w.spieler.len(), warnungen.len()))
         }
-        Err(f) => (false, format!("Neuladen abgebrochen, die alte Welt läuft weiter:\n{}", f.join("\n"))),
+        Err(f) => (false, tf!("Neuladen abgebrochen, die alte Welt läuft weiter:\n{}", f.join("\n"))),
     }
 }
 
 async fn bearbeiten(anfrage: Anfrage, welt: &GeteilteWelt, adresse: &str) -> (Antwort, bool) {
     let ordner = sperren(welt).daten_ordner.clone();
     match anfrage {
-        Anfrage::Anmelden { .. } => (Antwort::Fehler { text: "Schon angemeldet.".into() }, false),
+        Anfrage::Anmelden { .. } => (Antwort::Fehler { text: t!("Schon angemeldet.").into() }, false),
         Anfrage::Holen => {
             let mut pfade = BTreeMap::new();
             dateien_sammeln(&ordner, &ordner, &mut pfade);
@@ -479,7 +480,7 @@ async fn bearbeiten(anfrage: Anfrage, welt: &GeteilteWelt, adresse: &str) -> (An
         }
         Anfrage::Uebernehmen { aenderungen, erwartet, neuladen, trotz_fehlern, ueberschreiben } => {
             if let Some(schlecht) = aenderungen.keys().chain(erwartet.keys()).find(|p| !p::pfad_erlaubt(p)) {
-                return (Antwort::Fehler { text: format!("Diese Datei ist nicht erlaubt: {schlecht}") }, false);
+                return (Antwort::Fehler { text: tf!("Diese Datei ist nicht erlaubt: {schlecht}") }, false);
             }
             // Hat jemand anders inzwischen auf dem Server etwas geändert?
             if !ueberschreiben {
@@ -516,15 +517,15 @@ async fn bearbeiten(anfrage: Anfrage, welt: &GeteilteWelt, adresse: &str) -> (An
             };
             if !ok && !trotz_fehlern {
                 return (
-                    Antwort::Bericht { ok: false, text: format!("NICHT übernommen – die Welt hätte Fehler:\n{text}") },
+                    Antwort::Bericht { ok: false, text: tf!("NICHT übernommen – die Welt hätte Fehler:\n{text}") },
                     false,
                 );
             }
             if let Err(e) = aenderungen_anwenden(&ordner, &aenderungen) {
                 return (Antwort::Fehler { text: e }, false);
             }
-            println!("Fernwartung: {} Datei(en) von {adresse} übernommen.", aenderungen.len());
-            text = format!("{} Datei(en) übernommen. {text}", aenderungen.len());
+            println!("{}", tf!("Fernwartung: {} Datei(en) von {adresse} übernommen.", aenderungen.len()));
+            text = tf!("{} Datei(en) übernommen. {text}", aenderungen.len());
             let mut alles_ok = ok;
             if neuladen && ok {
                 let (n_ok, n_text) = welt_neu_laden(welt);
@@ -537,16 +538,16 @@ async fn bearbeiten(anfrage: Anfrage, welt: &GeteilteWelt, adresse: &str) -> (An
             let ergebnis = tokio::task::spawn_blocking(|| {
                 let r = update::neueste_version(Duration::from_secs(20))?;
                 if !update::ist_neuer(&r.version, update::VERSION) {
-                    return Ok((false, format!("Die Engine auf dem Server ist schon auf dem neuesten Stand ({}).", update::VERSION)));
+                    return Ok((false, tf!("Die Engine auf dem Server ist schon auf dem neuesten Stand ({}).", update::VERSION)));
                 }
                 let mut log = Vec::new();
                 update::programme_aktualisieren(&r, &[update::ENGINE, update::EDITOR], &mut |t| log.push(t))?;
-                Ok::<_, String>((true, format!("Engine auf {} aktualisiert. Der Server startet jetzt neu.\n{}", r.version, log.join("\n"))))
+                Ok::<_, String>((true, tf!("Engine auf {} aktualisiert. Der Server startet jetzt neu.\n{}", r.version, log.join("\n"))))
             })
             .await;
             match ergebnis {
                 Ok(Ok((neustart, text))) => (Antwort::Bericht { ok: true, text }, neustart),
-                Ok(Err(e)) => (Antwort::Bericht { ok: false, text: format!("Update fehlgeschlagen: {e}") }, false),
+                Ok(Err(e)) => (Antwort::Bericht { ok: false, text: tf!("Update fehlgeschlagen: {e}") }, false),
                 Err(e) => (Antwort::Bericht { ok: false, text: e.to_string() }, false),
             }
         }
@@ -558,11 +559,11 @@ fn neu_starten(welt: GeteilteWelt) {
     tokio::spawn(async move {
         {
             let w = sperren(&welt);
-            w.sende_alle("{hellrot}Der Server wird für ein Update neu gestartet. Bitte gleich wieder verbinden!{/}", &[]);
+            w.sende_alle(t!("{hellrot}Der Server wird für ein Update neu gestartet. Bitte gleich wieder verbinden!{/}"), &[]);
             w.alle_speichern();
         }
         tokio::time::sleep(Duration::from_secs(2)).await;
-        println!("Neustart nach Update ...");
+        println!("{}", t!("Neustart nach Update ..."));
         update::neustart();
     });
 }

@@ -8,6 +8,8 @@ und die Landschaft zeichnet man als Textbild. Programmieren muss man dafür nich
 
 **Wie man eine Welt baut, steht in der [ANLEITUNG.md](ANLEITUNG.md).**
 
+> **Deutsch und Englisch:** Welteditor und Meldungen richten sich nach dem System (im Editor unter 🌍 Welten einstellbar). Welche Sprache im Spiel gilt, legt jede Welt mit `sprache = "de"` oder `"en"` in `welt.toml` fest – mehr in der [Anleitung](ANLEITUNG.md#sprache-deutsch-oder-englisch).
+
 ## Installation
 
 **Windows:** Installer von der [Release-Seite](https://github.com/areadox/RMengine/releases/latest) herunterladen und ausführen.
@@ -71,7 +73,7 @@ das Update und veröffentlicht alles als Release.
 - **Oberwelt:** eine Landschaft, die man als Textbild zeichnet, mit geländeabhängiger Sicht (Wald dämpft, Berge verdecken, Gipfel geben Weitblick), Städten und Dungeons als Eingängen, besonderen Orten, automatischen Beschreibungen und `weltkarte`
 - ASCII-Stadtkarte, die automatisch aus den Raumkoordinaten entsteht, mit Stockwerken, Geländearten, Legende und Diagonalen
 - zentrale Verwaltung von Items, Monstern, Fertigkeiten und Zaubern, alles in TOML
-- gründliche Prüfung der Daten mit deutschen Fehlermeldungen und Tippfehler-Vorschlägen
+- gründliche Prüfung der Daten mit deutschen oder englischen Fehlermeldungen und Tippfehler-Vorschlägen
 - `neuladen` im laufenden Spiel und eine **Server-Konsole** im Fenster der Engine (neuladen, wer, verkuende, rolle, fernwartung, ende …)
 - Spieler werden gespeichert: Inventar, Ausrüstung, Fertigkeiten, Zauber, besuchte Räume, Spielzeit
 - **Spielstand** (`sp`) mit Balken, Ausrüstungsboni und Fortschritt; **Spielerbuch** für persönliche Einstellungen (Karte, Kurzmodus, Zeilenbreite, Titel, Passwort …)
@@ -117,6 +119,7 @@ das Update und veröffentlicht alles als Release.
 | `clientdaten.rs` | Spieldaten für Clients: Werte, Raum, Gespräche, MSSP     |
 | `spieler.rs` | Speichern, Laden, Passwörter                                 |
 | `text.rs`    | Farben, Zeilenumbruch, Tippfehler-Vorschläge                 |
+| `sprache.rs` | Deutsch/Englisch; die englischen Texte stehen in `en.txt` (Makros: `sprache-makro/`) |
 | `update.rs`  | Update-Funktion über GitHub Releases                         |
 | `beschreibung.rs` | Details, Sinne und Bibliothek                          |
 | `gespraech.rs` | NPC-Gespräche                                              |

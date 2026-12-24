@@ -2,8 +2,9 @@
 //! (Beschreibung, Details, Sinne aus [monster.leiche]) und die Beute aus
 //! ihnen nehmen ("nimm alles aus leiche"). Danach verwesen sie.
 
+use sprache_makro::{t, tf};
 use crate::befehle::{finde_gegenstand, passt};
-use crate::text::{aufzaehlen, gross, normalisieren};
+use crate::text::{aufzaehlen, gross, ist_alles, trennen};
 use crate::welt::Welt;
 use serde::{Deserialize, Serialize};
 use std::time::{Duration, Instant};
@@ -128,7 +129,7 @@ pub fn takt(w: &mut Welt) {
         boden.remove(pos);
         boden.extend(l.inhalt.iter().cloned());
         let name = gross(&w.d.gegenstand_name(&l.id));
-        let t = if l.verwest.trim().is_empty() { format!("{name} zerfällt zu Staub.") } else { l.verwest.clone() };
+        let t = if l.verwest.trim().is_empty() { tf!("{name} zerfällt zu Staub.") } else { l.verwest.clone() };
         w.sende_raum(&l.raum, &format!("{{grau}}{t}{{/}}"), &[]);
     }
 }
@@ -145,18 +146,18 @@ pub fn inhalt_text(w: &Welt, raum: &str, id: &str) -> Option<String> {
     let l = w.leichen.iter().find(|l| l.raum == raum && l.id == id)?;
     let bei = w.d.gegenstand_dativ(id);
     if l.inhalt.is_empty() {
-        return Some(format!("{{grau}}Bei {bei} ist nichts mehr zu holen.{{/}}"));
+        return Some(tf!("{{grau}}Bei {bei} ist nichts mehr zu holen.{{/}}"));
     }
     let namen: Vec<String> = crate::befehle::gruppieren(&l.inhalt)
         .into_iter()
         .map(|(g, n)| if n > 1 { format!("{n}x {}", w.d.gegenstand_name(&g)) } else { w.d.gegenstand_name(&g) })
         .collect();
-    Some(format!("Bei {bei} findest du: {}. {{grau}}(nimm alles aus leiche){{/}}", aufzaehlen(&namen)))
+    Some(tf!("Bei {bei} findest du: {}. {{grau}}(nimm alles aus leiche){{/}}", aufzaehlen(&namen)))
 }
 
 /// "nimm X aus leiche" / "nimm alles aus leiche". false = keine Leiche gemeint.
 pub fn nehmen(w: &mut Welt, sid: u64, rest: &str) -> bool {
-    let Some((ding, ziel)) = rest.rsplit_once(" aus ") else { return false };
+    let Some((ding, ziel)) = trennen(rest, &[" aus ", " from "]) else { return false };
     let raum = w.spieler[&sid].sp.raum.clone();
     let Some(li) = finden(w, &raum, ziel.trim()) else { return false };
     // Plünderrecht: erst einmal nur für die Sieger
@@ -166,10 +167,10 @@ pub fn nehmen(w: &mut Welt, sid: u64, rest: &str) -> bool {
     if !baut && !l.besitzer.is_empty() && !l.besitzer.contains(&name) && l.frei_ab > jetzt {
         let wer = aufzaehlen(&l.besitzer);
         let sek = (l.frei_ab - jetzt).as_secs() + 1;
-        w.sende(sid, &format!("Die Beute gehört {wer}. In {sek} Sekunden darf jeder zugreifen."));
+        w.sende(sid, &tf!("Die Beute gehört {wer}. In {sek} Sekunden darf jeder zugreifen."));
         return true;
     }
-    let alles = matches!(normalisieren(ding).as_str(), "alles" | "all");
+    let alles = ist_alles(ding);
     let mut genommen = Vec::new();
     let mut zu_schwer = false;
     loop {
@@ -194,21 +195,21 @@ pub fn nehmen(w: &mut Welt, sid: u64, rest: &str) -> bool {
     let leiche = w.d.gegenstand_dativ(&w.leichen[li].id);
     if genommen.is_empty() {
         let t = if zu_schwer {
-            "Das kannst du nicht mehr tragen.".to_string()
+            t!("Das kannst du nicht mehr tragen.").to_string()
         } else if alles {
-            format!("Bei {leiche} ist nichts zu holen.")
+            tf!("Bei {leiche} ist nichts zu holen.")
         } else {
-            format!("So etwas findest du bei {leiche} nicht.")
+            tf!("So etwas findest du bei {leiche} nicht.")
         };
         w.sende(sid, &t);
         return true;
     }
     let namen: Vec<String> = genommen.iter().map(|g| w.d.gegenstand_akk(g)).collect();
     let liste = aufzaehlen(&namen);
-    w.sende(sid, &format!("Du nimmst {liste} von {leiche}."));
+    w.sende(sid, &tf!("Du nimmst {liste} von {leiche}."));
     if zu_schwer {
-        w.sende(sid, "Mehr kannst du nicht tragen.");
+        w.sende(sid, t!("Mehr kannst du nicht tragen."));
     }
-    w.sende_raum(&raum, &format!("{name} nimmt {liste} von {leiche}."), &[sid]);
+    w.sende_raum(&raum, &tf!("{name} nimmt {liste} von {leiche}."), &[sid]);
     true
 }

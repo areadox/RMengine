@@ -111,6 +111,13 @@ impl Art {
             self.schluessel
         }
     }
+    /// Überschrift in der Sprache der Oberfläche
+    pub fn titel(&self) -> String {
+        if self.schluessel == "monster" && crate::sprache::en() {
+            return "Monsters".into();
+        }
+        gross(self.titel)
+    }
     pub fn hat_id(&self) -> bool {
         !matches!(self.ablage, Ablage::Fest { .. })
     }
@@ -535,6 +542,7 @@ const KOERPER: &[Feld] = felder![
 
 const WELT: &[Feld] = felder![
     f("name", "Name der Welt", Typ::Text, ""),
+    f("sprache", "Sprache", Typ::Auswahl(&["de", "en"]), "\"de\" oder \"en\": Befehle, Meldungen und Hilfe im Spiel. Standard: de."),
     f("port", "Port", Typ::Zahl, "Mit diesem Port verbinden sich die Spieler."),
     f("willkommen", "Willkommenstext", Typ::Mehrzeilig, ""),
     f("admins", "Admins", Typ::Liste, "Figurennamen, die immer Admin sind."),
@@ -673,4 +681,162 @@ pub fn pflicht(eltern: &str, feld: &str) -> bool {
 
 pub fn art(schluessel: &str) -> Option<&'static Art> {
     ARTEN.iter().find(|a| a.schluessel == schluessel)
+}
+
+/// Englische Bedeutung der festen Werte in den Dateien (die Werte selbst bleiben immer deutsch).
+const WERTE_ENGLISCH: &[(&str, &str)] = &[
+    ("gegner", "enemy"),
+    ("selbst", "self"),
+    ("spieler", "player"),
+    ("raum", "room"),
+    ("zauber", "spell"),
+    ("technik", "technique"),
+    ("heilen", "heal"),
+    ("ausdauer", "stamina"),
+    ("schaden", "damage"),
+    ("teleport", "teleport"),
+    ("schild", "shield"),
+    ("ruestung", "armour"),
+    ("kraft", "power"),
+    ("tempo", "speed"),
+    ("betaeuben", "stun"),
+    ("aufgabe", "task"),
+    ("toeten", "kill"),
+    ("bringen", "bring"),
+    ("besuchen", "visit"),
+    ("sprechen", "talk"),
+    ("befehl", "command"),
+    ("skript", "script"),
+    ("baumeister", "builder"),
+    ("waffe", "weapon"),
+    ("trank", "potion"),
+    ("nahrung", "food"),
+    ("getraenk", "drink"),
+    ("schluessel", "key"),
+    ("werkzeug", "tool"),
+    ("schmuck", "jewellery"),
+    ("behaelter", "container"),
+    ("sonstiges", "other"),
+    ("kopf", "head"),
+    ("koerper", "body"),
+    ("haende", "hands"),
+    ("beine", "legs"),
+    ("fuesse", "feet"),
+    ("hals", "neck"),
+    ("umhang", "cloak"),
+    ("licht", "light"),
+    ("ruecken", "back"),
+    ("guertel", "belt"),
+    ("heilung", "healing"),
+    ("essen", "food"),
+    ("trinken", "drink"),
+    ("landkarte", "map"),
+    ("staerke", "strength"),
+    ("geschick", "dexterity"),
+    ("intelligenz", "intelligence"),
+    ("weisheit", "wisdom"),
+    ("dabei", "carried"),
+    ("inventar", "inventory"),
+    ("angelegt", "equipped"),
+    ("anlegen", "equip"),
+    ("ausziehen", "take off"),
+    ("benutzen", "use"),
+    ("verbrauchen", "use up"),
+    ("fallenlassen", "drop"),
+    ("nehmen", "take"),
+    ("morgen", "morning"),
+    ("tag", "day"),
+    ("abend", "evening"),
+    ("nacht", "night"),
+    ("fruehling", "spring"),
+    ("sommer", "summer"),
+    ("herbst", "autumn"),
+    ("kasten", "box"),
+    ("linien", "lines"),
+    ("behalten", "keep"),
+    ("fallen_lassen", "drop"),
+    ("einfach", "simple"),
+    ("tabelle", "table"),
+    ("pergament", "parchment"),
+    ("kategorien", "categories"),
+    ("bogen", "sheet"),
+    ("kompakt", "compact"),
+    ("beides", "both"),
+    ("buch", "book"),
+    ("schalter", "switches"),
+    ("lang", "long"),
+    ("kurz", "short"),
+    ("figur", "figure"),
+    ("links", "left"),
+    ("rechts", "right"),
+    ("schwarz", "black"),
+    ("rot", "red"),
+    ("gruen", "green"),
+    ("gelb", "yellow"),
+    ("blau", "blue"),
+    ("weiss", "white"),
+    ("grau", "grey"),
+    ("hellrot", "light red"),
+    ("hellgruen", "light green"),
+    ("hellgelb", "light yellow"),
+    ("hellblau", "light blue"),
+    ("hellmagenta", "light magenta"),
+    ("hellcyan", "light cyan"),
+    ("hellweiss", "bright white"),
+];
+
+/// Begriff als Überschrift oder Beschriftung (in Sätzen des Spiels stehen manche englischen Wörter klein)
+pub fn gross(deutsch: &str) -> String {
+    let t = crate::sprache::begriff(deutsch);
+    let mut c = t.chars();
+    c.next().map(|e| e.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
+}
+
+/// Wie ein Wert in Auswahlfeldern steht: auf Englisch mit Bedeutung, z.B. "gegner (enemy)".
+pub fn wert_zeigen(wert: &str) -> String {
+    match WERTE_ENGLISCH.iter().find(|(d, _)| crate::sprache::en() && *d == wert) {
+        Some((_, englisch)) => format!("{wert} ({englisch})"),
+        None => wert.to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::sprache::{begriff, mit};
+
+    /// Alle Beschriftungen und Hilfen der Formulare haben eine Übersetzung in en.txt.
+    #[test]
+    fn alles_uebersetzt() {
+        let tabelle = include_str!("../../en.txt");
+        let da = |t: &str| t.is_empty() || !t.contains(char::is_alphabetic) || tabelle.lines().any(|z| z.starts_with(&format!("{t} => ")));
+        fn felder(liste: &[Feld], tiefe: usize, pruefe: &mut dyn FnMut(&str)) {
+            for f in liste {
+                pruefe(f.titel);
+                pruefe(f.hilfe);
+                if let (Typ::Tabellen { felder: u, .. } | Typ::Unter(u), true) = (f.typ, tiefe < 4) {
+                    felder(u, tiefe + 1, pruefe);
+                }
+            }
+        }
+        let mut fehlt = std::collections::BTreeSet::new();
+        let mut pruefe = |t: &str| {
+            if !da(t) {
+                fehlt.insert(t.to_string());
+            }
+        };
+        for a in ARTEN {
+            pruefe(a.titel);
+            pruefe(a.einzahl);
+            pruefe(a.hilfe);
+            felder(a.felder, 0, &mut pruefe);
+        }
+        felder(DETAIL_FELDER, 0, &mut pruefe);
+        assert!(fehlt.is_empty(), "ohne Übersetzung in en.txt: {fehlt:#?}");
+        mit(true, || {
+            assert_eq!(begriff("Rassen"), "Races");
+            assert_eq!(wert_zeigen("gegner"), "gegner (enemy)");
+        });
+        mit(false, || assert_eq!(wert_zeigen("gegner"), "gegner"));
+    }
 }

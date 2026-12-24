@@ -16,6 +16,10 @@ on:
         description: "Was ist neu? (erscheint im Release und beim Update)"
         required: false
         default: ""
+      neuerungen_en:
+        description: "What's new? (English, optional)"
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -144,9 +148,13 @@ jobs:
       - name: Release-Text
         env:
           NEUERUNGEN: ${{ github.event.inputs.neuerungen }}
+          NEUERUNGEN_EN: ${{ github.event.inputs.neuerungen_en }}
         run: |
           if [ -n "$NEUERUNGEN" ]; then
             printf '## Was ist neu?\n\n%s\n\n' "$NEUERUNGEN" > notizen.md
+          fi
+          if [ -n "$NEUERUNGEN_EN" ]; then
+            printf "## What's new?\n\n%s\n\n" "$NEUERUNGEN_EN" >> notizen.md
           fi
           cat >> notizen.md <<'TEXT'
           ## Installation

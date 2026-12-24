@@ -4,6 +4,7 @@
 //!   "Ein {rot}gefährlicher{/} Ort."
 //! `{/}` schaltet die Farbe wieder zurück.
 
+use sprache_makro::t;
 /// Alle Farbnamen, die in Texten als `{name}` erlaubt sind.
 pub const FARBEN: &[(&str, &str)] = &[
     ("/", "\x1b[0m"),
@@ -228,6 +229,21 @@ pub fn dativ_raten(name: &str) -> String {
     aus.join(" ")
 }
 
+/// "alles" (oder englisch "all")
+pub fn ist_alles(t: &str) -> bool {
+    matches!(normalisieren(t).as_str(), "alles" | "all" | "everything")
+}
+
+/// Trennt am letzten der Wörter: trennen("brot aus tasche", &[" aus ", " from "]) -> ("brot", "tasche")
+pub fn trennen<'a>(t: &'a str, woerter: &[&str]) -> Option<(&'a str, &'a str)> {
+    woerter.iter().find_map(|w| t.rsplit_once(w))
+}
+
+/// Lässt das erste passende Wort am Anfang weg: ohne_wort("mit bert", &["mit ", "to "]) -> "bert"
+pub fn ohne_wort<'a>(t: &'a str, woerter: &[&str]) -> &'a str {
+    woerter.iter().find_map(|w| t.strip_prefix(w)).unwrap_or(t).trim()
+}
+
 /// Erster Buchstabe groß: "eine Ratte" -> "Eine Ratte".
 pub fn gross(t: &str) -> String {
     let mut c = t.chars();
@@ -242,7 +258,7 @@ pub fn aufzaehlen(teile: &[String]) -> String {
     match teile.len() {
         0 => String::new(),
         1 => teile[0].clone(),
-        n => format!("{} und {}", teile[..n - 1].join(", "), teile[n - 1]),
+        n => format!("{} {} {}", teile[..n - 1].join(", "), t!("und"), teile[n - 1]),
     }
 }
 

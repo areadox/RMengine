@@ -4,9 +4,11 @@
 //! Einrückung und alles, was der Editor nicht kennt (z.B. `details`), genau so
 //! erhalten, wie du sie geschrieben hast. Nur geänderte Felder werden neu geschrieben.
 
+use sprache_makro::{t, tf};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use toml_edit::{Array, ArrayOfTables, DocumentMut, InlineTable, Item, Table, Value};
 
 // ---------------------------------------------------------------------------
@@ -74,6 +76,26 @@ pub const FARBEN: [&str; 16] = [
 ];
 
 // ---------------------------------------------------------------------------
+// Sprache der Welt (nicht der Oberfläche)
+// ---------------------------------------------------------------------------
+
+static WELT_ENGLISCH: AtomicBool = AtomicBool::new(false);
+
+/// Merkt sich `sprache` aus welt.toml: danach richten sich Vorschau, Standardbefehle und Vorgabetexte.
+pub fn weltsprache_lesen(ordner: &Path) {
+    let en = fs::read_to_string(ordner.join("welt.toml"))
+        .ok()
+        .and_then(|t| t.parse::<DocumentMut>().ok())
+        .is_some_and(|d| d.get("welt").and_then(|w| w.get("sprache")).and_then(|i| i.as_str()) == Some("en"));
+    WELT_ENGLISCH.store(en, Ordering::Relaxed);
+}
+
+/// Führt `f` in der Sprache der geöffneten Welt aus.
+pub fn in_weltsprache<T>(f: impl FnOnce() -> T) -> T {
+    crate::sprache::mit(WELT_ENGLISCH.load(Ordering::Relaxed), f)
+}
+
+// ---------------------------------------------------------------------------
 // Modell
 // ---------------------------------------------------------------------------
 
@@ -89,10 +111,15 @@ pub struct Tuer {
     pub woerter: Vec<String>,
 }
 
+/// Name ohne Angabe, wie in der Engine
+fn standard_tuer() -> String {
+    in_weltsprache(|| t!("die Tür").into())
+}
+
 impl Default for Tuer {
     fn default() -> Self {
         Tuer {
-            name: "die Tür".into(),
+            name: standard_tuer(),
             beschreibung: String::new(),
             zu: true,
             verschlossen: false,
@@ -114,7 +141,7 @@ fn tueren_lesen(i: Option<&Item>) -> BTreeMap<String, Tuer> {
         m.insert(
             k.to_string(),
             Tuer {
-                name: if name.is_empty() { "die Tür".into() } else { name },
+                name: if name.is_empty() { standard_tuer() } else { name },
                 beschreibung: text("beschreibung"),
                 zu: ja("zu", true),
                 verschlossen: ja("verschlossen", false),
@@ -154,7 +181,7 @@ fn setze_tueren(t: &mut Table, v: &BTreeMap<String, Tuer>) {
             tab.insert(k, Item::Table(Table::new()));
         }
         let Some(sub) = tab.get_mut(k).and_then(|i| i.as_table_mut()) else { continue };
-        if tuer.name == "die Tür" {
+        if tuer.name == standard_tuer() {
             sub.remove("name");
         } else {
             setze_text(sub, "name", &tuer.name, false);
@@ -350,8 +377,8 @@ impl Welt {
     pub fn laden(ordner: &Path) -> Result<Welt, String> {
         let welt_pfad = ordner.join("welt.toml");
         let text = fs::read_to_string(&welt_pfad)
-            .map_err(|e| format!("Kann '{}' nicht lesen: {e}", welt_pfad.display()))?;
-        let welt_doc: DocumentMut = text.parse().map_err(|e| format!("Fehler in welt.toml:\n{e}"))?;
+            .map_err(|e| tf!("Kann '{}' nicht lesen: {e}", welt_pfad.display()))?;
+        let welt_doc: DocumentMut = text.parse().map_err(|e| tf!("Fehler in welt.toml:\n{e}"))?;
 
         let mut startraum = String::new();
         let mut beidseitig = true;
@@ -407,14 +434,14 @@ impl Welt {
             let text = match fs::read_to_string(ordner.join(&rel)) {
                 Ok(t) => t,
                 Err(e) => {
-                    fehler.push(format!("Kann '{rel}' nicht lesen: {e}"));
+                    fehler.push(tf!("Kann '{rel}' nicht lesen: {e}"));
                     continue;
                 }
             };
             let doc: DocumentMut = match text.parse() {
                 Ok(d) => d,
                 Err(e) => {
-                    fehler.push(format!("Fehler in '{rel}':\n{e}"));
+                    fehler.push(tf!("Fehler in '{rel}':\n{e}"));
                     continue;
                 }
             };
@@ -455,7 +482,7 @@ impl Welt {
                         details: t.get("details").and_then(|d| d.as_table_like()).map_or(0, |d| d.len()),
                     };
                     if w.tabellen.contains_key(&id) {
-                        fehler.push(format!("Raum '{id}' gibt es doppelt ({rel}). Bitte erst von Hand beheben."));
+                        fehler.push(tf!("Raum '{id}' gibt es doppelt ({rel}). Bitte erst von Hand beheben."));
                     }
                     w.tabellen.insert(id, (rel.clone(), t.clone()));
                     w.raeume.push(r);
@@ -482,7 +509,7 @@ impl Welt {
                     }
                     w.oberwelt_doc = Some(doc);
                 }
-                Err(e) => fehler.push(format!("Fehler in oberwelt/oberwelt.toml:\n{e}")),
+                Err(e) => fehler.push(tf!("Fehler in oberwelt/oberwelt.toml:\n{e}")),
             }
         }
 
@@ -561,7 +588,7 @@ impl Welt {
             }
         }
         if let Some(name) = self.eingaenge.get(id) {
-            m.entry("raus".into()).or_insert((format!("Oberwelt: {name}"), true));
+            m.entry("raus".into()).or_insert((tf!("Oberwelt: {name}"), true));
         }
         for (ri, von) in v.rueck.get(id).into_iter().flatten() {
             m.entry(ri.clone()).or_insert((von.clone(), true));
@@ -579,7 +606,7 @@ impl Welt {
             }
         }
         if let Some(name) = self.eingaenge.get(id) {
-            m.entry("raus".into()).or_insert((format!("Oberwelt: {name}"), true));
+            m.entry("raus".into()).or_insert((tf!("Oberwelt: {name}"), true));
         }
         if self.beidseitig {
             for r in &self.raeume {
@@ -622,10 +649,10 @@ impl Welt {
             return Ok(());
         }
         if !id_gueltig(neu) {
-            return Err("Eine ID darf nur aus Kleinbuchstaben (ohne Umlaute), Ziffern und _ bestehen.".into());
+            return Err(t!("Eine ID darf nur aus Kleinbuchstaben (ohne Umlaute), Ziffern und _ bestehen.").into());
         }
         if self.index(neu).is_some() {
-            return Err(format!("Die ID '{neu}' gibt es schon."));
+            return Err(tf!("Die ID '{neu}' gibt es schon."));
         }
         for r in &mut self.raeume {
             if r.id == alt {
@@ -679,19 +706,19 @@ impl Welt {
         let mut orte: HashMap<(&str, i32, i32, i32), &str> = HashMap::new();
         for r in &self.raeume {
             if !id_gueltig(&r.id) {
-                fehler(&r.id, format!("'{}': ungültige ID (nur a-z, 0-9 und _).", r.id));
+                fehler(&r.id, tf!("'{}': ungültige ID (nur a-z, 0-9 und _).", r.id));
             }
             if !gesehen.insert(r.id.as_str()) {
-                fehler(&r.id, format!("Raum '{}' gibt es doppelt.", r.id));
+                fehler(&r.id, tf!("Raum '{}' gibt es doppelt.", r.id));
             }
             if r.name.trim().is_empty() {
-                fehler(&r.id, format!("Raum '{}' hat keinen Namen.", r.id));
+                fehler(&r.id, tf!("Raum '{}' hat keinen Namen.", r.id));
             }
             if let Some(anderer) = orte.insert((r.karte.as_str(), r.x, r.y, r.z), &r.id) {
                 warnungen.push(Problem {
                     fehler: false,
                     raum: Some(r.id.clone()),
-                    text: format!(
+                    text: tf!(
                         "'{}' und '{anderer}' liegen auf demselben Feld ({}, {}, {}). Auf der Karte ist nur einer zu sehen.",
                         r.id, r.x, r.y, r.z
                     ),
@@ -699,41 +726,41 @@ impl Welt {
             }
             for (ri, z) in &r.ausgaenge {
                 if !RICHTUNGEN.contains(&ri.as_str()) {
-                    fehler(&r.id, format!("'{}': '{ri}' ist keine Richtung.", r.id));
+                    fehler(&r.id, tf!("'{}': '{ri}' ist keine Richtung.", r.id));
                 }
                 if !gueltig(z) {
                     fehler(&r.id, if z.starts_with("ow:") {
-                            format!("'{}': Ausgang {ri}: '{z}' ist kein begehbares Feld der Oberwelt.", r.id)
+                            tf!("'{}': Ausgang {ri}: '{z}' ist kein begehbares Feld der Oberwelt.", r.id)
                         } else {
-                            format!("'{}': Ausgang {ri} führt zu unbekanntem Raum '{z}'.", r.id)
+                            tf!("'{}': Ausgang {ri} führt zu unbekanntem Raum '{z}'.", r.id)
                         });
                 }
             }
             if !r.gelaende.is_empty() && !self.gelaende.contains_key(&r.gelaende) {
-                fehler(&r.id, format!("'{}': unbekanntes Gelände '{}'.", r.id, r.gelaende));
+                fehler(&r.id, tf!("'{}': unbekanntes Gelände '{}'.", r.id, r.gelaende));
             }
             if r.symbol.chars().count() > 1 {
-                fehler(&r.id, format!("'{}': 'symbol' muss genau ein Zeichen sein.", r.id));
+                fehler(&r.id, tf!("'{}': 'symbol' muss genau ein Zeichen sein.", r.id));
             }
             if !r.klammern.is_empty() && r.klammern.chars().count() != 2 {
-                fehler(&r.id, format!("'{}': 'klammern' müssen genau zwei Zeichen sein.", r.id));
+                fehler(&r.id, tf!("'{}': 'klammern' müssen genau zwei Zeichen sein.", r.id));
             }
             if !r.farbe.is_empty() && !FARBEN.contains(&r.farbe.as_str()) {
-                fehler(&r.id, format!("'{}': unbekannte Farbe '{}'.", r.id, r.farbe));
+                fehler(&r.id, tf!("'{}': unbekannte Farbe '{}'.", r.id, r.farbe));
             }
             for g in &r.gegenstaende {
                 if !self.gegenstaende.contains(g) {
-                    fehler(&r.id, format!("'{}': unbekannter Gegenstand '{g}'.", r.id));
+                    fehler(&r.id, tf!("'{}': unbekannter Gegenstand '{g}'.", r.id));
                 }
             }
             for m in &r.monster {
                 if !self.monster.contains(m) {
-                    fehler(&r.id, format!("'{}': unbekanntes Monster '{m}'.", r.id));
+                    fehler(&r.id, tf!("'{}': unbekanntes Monster '{m}'.", r.id));
                 }
             }
             for m in &r.npcs {
                 if !self.npcs.contains(m) && !self.monster.contains(m) {
-                    fehler(&r.id, format!("'{}': unbekannter NPC '{m}'.", r.id));
+                    fehler(&r.id, tf!("'{}': unbekannter NPC '{m}'.", r.id));
                 }
             }
         }
@@ -742,14 +769,14 @@ impl Welt {
             p.push(Problem {
                 fehler: true,
                 raum: None,
-                text: format!("Der Startraum '{}' existiert nicht.", self.startraum),
+                text: tf!("Der Startraum '{}' existiert nicht.", self.startraum),
             });
         }
         if !self.wiederbelebung.is_empty() && !self.ziel_gueltig(&self.wiederbelebung) {
             p.push(Problem {
                 fehler: true,
                 raum: None,
-                text: format!(
+                text: tf!(
                     "Der Wiederbelebungsort '{}' ([kampf] wiederbelebung_raum) existiert nicht.",
                     self.wiederbelebung
                 ),
@@ -760,14 +787,14 @@ impl Welt {
                 p.push(Problem {
                     fehler: true,
                     raum: None,
-                    text: format!("Der Oberwelt-Eingang '{name}' führt zu '{raum}', den es nicht mehr gibt."),
+                    text: tf!("Der Oberwelt-Eingang '{name}' führt zu '{raum}', den es nicht mehr gibt."),
                 });
             }
         }
         let v = self.verzeichnis();
         for r in &self.raeume {
             if r.beschreibung.trim().is_empty() {
-                p.push(Problem { fehler: false, raum: Some(r.id.clone()), text: format!("'{}' hat keine Beschreibung.", r.id) });
+                p.push(Problem { fehler: false, raum: Some(r.id.clone()), text: tf!("'{}' hat keine Beschreibung.", r.id) });
             }
             // Wie die Engine: Ausgänge müssen ins Nachbarfeld führen (gilt auch für Rückwege)
             for (ri, (ziel, auto)) in self.alle_ausgaenge_mit(&v, &r.id) {
@@ -777,17 +804,17 @@ impl Welt {
                     p.push(Problem {
                         fehler: false,
                         raum: Some(r.id.clone()),
-                        text: format!(
+                        text: tf!(
                             "'{}': {}Ausgang {ri} führt zu '{ziel}' ({}, {}, {}), erwartet wird ({}, {}, {}). Die Verbindung fehlt auf der Karte im Spiel.",
                             r.id,
-                            if auto { "automatischer " } else { "" },
+                            if auto { t!("automatischer ") } else { "" },
                             z.x, z.y, z.z, r.x + dx, r.y + dy, r.z + dz
                         ),
                     });
                 }
             }
             if r.ausgaenge.is_empty() && self.alle_ausgaenge_mit(&v, &r.id).is_empty() {
-                p.push(Problem { fehler: false, raum: Some(r.id.clone()), text: format!("'{}' hat keine Ausgänge.", r.id) });
+                p.push(Problem { fehler: false, raum: Some(r.id.clone()), text: tf!("'{}' hat keine Ausgänge.", r.id) });
             }
         }
         // Erreichbarkeit vom Startraum (Oberwelt-Eingänge zählen als erreichbar)
@@ -810,7 +837,7 @@ impl Welt {
                     p.push(Problem {
                         fehler: false,
                         raum: Some(r.id.clone()),
-                        text: format!("'{}' ist vom Startraum aus nicht erreichbar.", r.id),
+                        text: tf!("'{}' ist vom Startraum aus nicht erreichbar.", r.id),
                     });
                 }
             }
@@ -826,7 +853,7 @@ impl Welt {
     pub fn speichern(&mut self) -> Result<Vec<String>, String> {
         let probleme: Vec<_> = self.raeume.iter().filter(|r| !id_gueltig(&r.id)).map(|r| r.id.clone()).collect();
         if !probleme.is_empty() {
-            return Err(format!("Ungültige IDs: {}", probleme.join(", ")));
+            return Err(tf!("Ungültige IDs: {}", probleme.join(", ")));
         }
         let umbenannt: HashMap<String, String> = self
             .raeume
@@ -971,7 +998,7 @@ fn oberwelt_lesen(doc: &DocumentMut, ordner: &Path) -> Result<Oberwelt, String> 
     let kopf = doc.get("oberwelt").and_then(|i| i.as_table());
     let datei = kopf.map(|t| s(t, "karte")).filter(|k| !k.is_empty()).unwrap_or_else(|| "karte.txt".into());
     let pfad = ordner.join(&datei);
-    let bild = fs::read_to_string(&pfad).map_err(|e| format!("Kann 'oberwelt/{datei}' nicht lesen: {e}"))?;
+    let bild = fs::read_to_string(&pfad).map_err(|e| tf!("Kann 'oberwelt/{datei}' nicht lesen: {e}"))?;
     let gitter = bild.lines().map(|z| z.trim_end_matches('\r').chars().collect()).collect();
     let mut felder = BTreeMap::new();
     if let Some(f) = doc.get("feld").and_then(|i| i.as_table()) {

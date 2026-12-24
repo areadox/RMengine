@@ -71,6 +71,27 @@ Geländearten, Geld und Darstellung), einen Startraum und die üblichen Ordner.
 Eine vorhandene Welt wird dabei nie überschrieben. Öffne den Ordner im
 Welteditor und baue los.
 
+### Sprache: Deutsch oder Englisch
+
+Jede Welt hat eine Sprache. Sie steht in `welt.toml`:
+
+```toml
+[welt]
+sprache = "de"     # oder "en"
+```
+
+- Sie gilt für alles, was die Engine selbst sagt: Hilfe, Meldungen, Spielstand,
+  Spielerbuch, Prüfung und Server-Konsole. **Deine eigenen Texte** (Räume,
+  Gegenstände, Gespräche ...) werden nicht übersetzt.
+- Mit `"en"` gibt es englische Befehle (`look`, `take`, `cast` ...). Die deutschen
+  Wörter gelten weiter. Die Liste steht in der
+  [englischen Anleitung](ANLEITUNG.en.md#language-german-or-english).
+- Die Namen der Felder und Werte in den TOML-Dateien (`beschreibung`, `gegner` ...)
+  und die Lua-Funktionen bleiben in beiden Sprachen deutsch.
+- `rmengine meinewelt --neue-welt --sprache en` legt eine leere englische Welt an.
+  Ohne `--sprache` gilt die Sprache des Systems.
+- Der **Welteditor** hat seine eigene Einstellung: 🌍 Welten → *Sprache / Language*.
+
 ### Verbinden
 
 Verbinde dich mit einem MUD-Programm, zum Beispiel
@@ -265,6 +286,8 @@ funktionieren auch hier: Die Engine tauscht sich aus und startet sich selbst neu
 ## 3. Befehle für Spieler
 
 Die wichtigsten Befehle zeigt `hilfe`.
+(In englischen Welten gibt es dazu englische Wörter, siehe
+[Sprache](#sprache-deutsch-oder-englisch).)
 
 **Auswahlen gehen auch mit Zahlen:** Listen im Spiel sind nummeriert, und statt
 des Namens kann man die Nummer tippen: bei der Rassenwahl (`3` oder `info 2`),

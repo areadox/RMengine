@@ -5,6 +5,7 @@
 
 [welt]
 name       = "Meine Welt"
+sprache    = "de"                 # Eingebaute Texte und Befehle: "de" oder "en"
 port       = 4000                 # Mit diesem Port verbinden sich die Spieler
 startraum  = "start"              # Hier beginnen neue Spieler
 willkommen = """

@@ -1,5 +1,6 @@
 //! Der laufende Zustand der Welt: wer ist wo, was liegt herum, was tun die Monster.
 
+use sprache_makro::{t, tf};
 use crate::daten::{self, Daten};
 use crate::spieler::{self, Rolle, SpielerDaten};
 use crate::text::{self, gross};
@@ -318,6 +319,7 @@ impl Welt {
         let neu = daten::laden(&self.daten_ordner)?;
         let warnungen = neu.warnungen.clone();
         self.d = neu;
+        crate::sprache::setzen(if self.d.welt.sprache == "en" { "en" } else { "de" });
         self.skripte = crate::skripte::laden(&self.daten_ordner, &self.d).0;
         // Was Spieler hingelegt haben, bleibt liegen (Monster kommen neu)
         let alter_boden = std::mem::take(&mut self.boden);
@@ -442,7 +444,7 @@ impl Welt {
 
     pub fn anmelden(&mut self, mut sp: SpielerDaten, sender: Sender, proto: crate::telnet::Geteilt) -> Result<u64, String> {
         if self.ist_online(&sp.name) {
-            return Err("Diese Figur ist bereits in der Welt unterwegs.".into());
+            return Err(t!("Diese Figur ist bereits in der Welt unterwegs.").into());
         }
         if !self.d.raum_existiert(&sp.raum) {
             sp.raum = self.d.welt.startraum.clone();
@@ -474,8 +476,8 @@ impl Welt {
                 effekte: Vec::new(),
             });
         self.sende_raum(&raum, &format!("{name} erscheint."), &[id]);
-        self.sende_ankuendigung(&format!("{{grau}}[{name} hat die Welt betreten.]{{/}}"), &[id]);
-        println!("Anmeldung: {name}");
+        self.sende_ankuendigung(&tf!("{{grau}}[{name} hat die Welt betreten.]{{/}}"), &[id]);
+        println!("{}", tf!("Anmeldung: {name}"));
         Ok(id)
     }
 
@@ -483,14 +485,14 @@ impl Welt {
         if let Some(s) = self.spieler.remove(&sid) {
             self.speichern(&s.sp);
             self.sende_raum(&s.sp.raum, &format!("{} verschwindet.", s.sp.name), &[]);
-            self.sende_ankuendigung(&format!("{{grau}}[{} hat die Welt verlassen.]{{/}}", s.sp.name), &[]);
-            println!("Abmeldung: {}", s.sp.name);
+            self.sende_ankuendigung(&tf!("{{grau}}[{} hat die Welt verlassen.]{{/}}", s.sp.name), &[]);
+            println!("{}", tf!("Abmeldung: {}", s.sp.name));
         }
     }
 
     pub fn speichern(&self, sp: &SpielerDaten) {
         if let Err(e) = spieler::speichern(&self.spieler_verzeichnis(), sp) {
-            eprintln!("Konnte {} nicht speichern: {e}", sp.name);
+            eprintln!("{}", tf!("Konnte {} nicht speichern: {e}", sp.name));
         }
     }
 
@@ -601,7 +603,7 @@ impl Welt {
                     let name = gross(&def.name);
                     let t = match spruch.strip_prefix('*') {
                         Some(handlung) => format!("{name} {}", handlung.trim()),
-                        None => format!("{name} sagt: „{spruch}“"),
+                        None => tf!("{name} sagt: „{spruch}“"),
                     };
                     aktionen.push(Aktion::Sagen(m.raum.clone(), t));
                 }
@@ -662,7 +664,7 @@ impl Welt {
         for (m, raum) in neue_monster {
             if let Some(id) = self.monster_erschaffen(&m, &raum) {
                 let name = gross(&self.monster_name(id));
-                self.sende_raum(&raum, &format!("{name} taucht auf."), &[]);
+                self.sende_raum(&raum, &tf!("{name} taucht auf."), &[]);
             }
         }
     }

@@ -16,6 +16,7 @@
 //! führt sie danach aus. Skripte haben keinen Zugriff auf Dateien oder das
 //! System, Endlosschleifen werden abgebrochen.
 
+use sprache_makro::{t, tf};
 use crate::spieler::Merk;
 use crate::text::normalisieren;
 use crate::welt::Welt;
@@ -100,7 +101,7 @@ fn neues_lua(zaehler: Arc<AtomicU64>) -> mlua::Result<Lua> {
     lua.set_memory_limit(64 * 1024 * 1024)?;
     lua.set_hook(HookTriggers::new().every_nth_instruction(1000), move |_, _| {
         if zaehler.fetch_add(1, Ordering::Relaxed) > HOECHSTENS_TAUSEND {
-            Err(mlua::Error::RuntimeError("Das Skript läuft zu lange und wurde abgebrochen (Endlosschleife?).".into()))
+            Err(mlua::Error::RuntimeError(t!("Das Skript läuft zu lange und wurde abgebrochen (Endlosschleife?).").into()))
         } else {
             Ok(VmState::Continue)
         }
@@ -140,7 +141,7 @@ pub fn laden(ordner: &Path, d: &crate::daten::Daten) -> (Skripte, Vec<String>) {
     let lua = match neues_lua(s.zaehler.clone()) {
         Ok(l) => l,
         Err(e) => {
-            fehler.push(format!("Lua konnte nicht gestartet werden: {e}"));
+            fehler.push(tf!("Lua konnte nicht gestartet werden: {e}"));
             return (s, fehler);
         }
     };
@@ -149,7 +150,7 @@ pub fn laden(ordner: &Path, d: &crate::daten::Daten) -> (Skripte, Vec<String>) {
         let code = match std::fs::read_to_string(pfad) {
             Ok(c) => c,
             Err(e) => {
-                fehler.push(format!("Kann '{name}' nicht lesen: {e}"));
+                fehler.push(tf!("Kann '{name}' nicht lesen: {e}"));
                 continue;
             }
         };
@@ -157,7 +158,7 @@ pub fn laden(ordner: &Path, d: &crate::daten::Daten) -> (Skripte, Vec<String>) {
         let rm: Table = lua.globals().get("_RM").expect("Vorspann");
         let _ = rm.set("datei", name.as_str());
         if let Err(e) = lua.load(&code).set_name(format!("={name}")).exec() {
-            fehler.push(format!("Skript '{name}': {}", fehler_text(&e)));
+            fehler.push(tf!("Skript '{name}': {}", fehler_text(&e)));
         }
         s.dateien += 1;
     }
@@ -173,7 +174,7 @@ pub fn laden(ordner: &Path, d: &crate::daten::Daten) -> (Skripte, Vec<String>) {
             let _ = rm.set("hier", hier);
         }
         if let Err(e) = lua.load(code).set_name(format!("={name}")).exec() {
-            fehler.push(format!("Skript in {name}: {}", fehler_text(&e)));
+            fehler.push(tf!("Skript in {name}: {}", fehler_text(&e)));
         }
         let _ = rm.set("hier", Value::Nil);
     }
@@ -495,7 +496,7 @@ pub fn befehl(w: &mut Welt, sid: u64, wort: &str, rest: &str) -> bool {
         if !fehler.is_empty() {
             fehler_melden(w, Some(sid), &fehler);
             if !w.spieler.get(&sid).is_some_and(|s| s.baut()) {
-                w.sende(sid, "{grau}(Da ist etwas schiefgegangen.){/}");
+                w.sende(sid, t!("{grau}(Da ist etwas schiefgegangen.){/}"));
             }
         }
         anwenden(w, aktionen);
@@ -700,7 +701,7 @@ fn anwenden(w: &mut Welt, aktionen: Vec<Table>) {
                         s.sp.inventar.push(id);
                     }
                 } else {
-                    fehler_melden(w, Some(sid), &[format!("s:gib: Gegenstand '{id}' gibt es nicht.")]);
+                    fehler_melden(w, Some(sid), &[tf!("s:gib: Gegenstand '{id}' gibt es nicht.")]);
                 }
             }
             "nimm" => {
@@ -792,7 +793,7 @@ fn anwenden(w: &mut Welt, aktionen: Vec<Table>) {
             "ausgang" => {
                 let raum = text("raum");
                 let Some(richt) = crate::daten::Richtung::aus_text(&text("richtung")) else {
-                    fehler_melden(w, None, &[format!("welt.ausgang: '{}' ist keine Richtung.", text("richtung"))]);
+                    fehler_melden(w, None, &[tf!("welt.ausgang: '{}' ist keine Richtung.", text("richtung"))]);
                     continue;
                 };
                 if a.get::<bool>("normal").unwrap_or(false) {
@@ -804,7 +805,7 @@ fn anwenden(w: &mut Welt, aktionen: Vec<Table>) {
                     if w.d.raum_existiert(&ziel) {
                         w.extra_ausgaenge.insert((raum, richt), Some(ziel));
                     } else {
-                        fehler_melden(w, None, &[format!("welt.ausgang: Raum '{ziel}' gibt es nicht.")]);
+                        fehler_melden(w, None, &[tf!("welt.ausgang: Raum '{ziel}' gibt es nicht.")]);
                     }
                 }
             }
@@ -822,8 +823,8 @@ fn anwenden(w: &mut Welt, aktionen: Vec<Table>) {
                     (Some(k), Some(z)) => {
                         w.tuer_zustand.insert(k, z);
                     }
-                    (None, _) => fehler_melden(w, None, &[format!("welt.tuer: In '{raum}' gibt es dort keine Tür.")]),
-                    (_, None) => fehler_melden(w, None, &["welt.tuer: Zustand muss \"offen\", \"zu\" oder \"verschlossen\" sein.".into()]),
+                    (None, _) => fehler_melden(w, None, &[tf!("welt.tuer: In '{raum}' gibt es dort keine Tür.")]),
+                    (_, None) => fehler_melden(w, None, &[t!("welt.tuer: Zustand muss \"offen\", \"zu\" oder \"verschlossen\" sein.").into()]),
                 }
             }
             "zusatz" => {
@@ -839,7 +840,7 @@ fn anwenden(w: &mut Welt, aktionen: Vec<Table>) {
                     let raum = m.raum.clone();
                     let name = crate::text::gross(&w.monster_name(uid));
                     let t = if art == "wesen_sagt" {
-                        format!("{{cyan}}{name} sagt: „{}“{{/}}", text("text"))
+                        tf!("{{cyan}}{name} sagt: „{}“{{/}}", text("text"))
                     } else {
                         format!("{name} {}", text("text"))
                     };
@@ -866,15 +867,15 @@ fn anwenden(w: &mut Welt, aktionen: Vec<Table>) {
                 let uid: u64 = a.get("uid").unwrap_or(0);
                 let ziel = text("raum");
                 if !w.d.raum_existiert(&ziel) {
-                    fehler_melden(w, None, &[format!("wesen:gehe: Raum '{ziel}' gibt es nicht.")]);
+                    fehler_melden(w, None, &[tf!("wesen:gehe: Raum '{ziel}' gibt es nicht.")]);
                     continue;
                 }
                 let name = crate::text::gross(&w.monster_name(uid));
                 if let Some(m) = w.monster.get_mut(&uid) {
                     let alt = std::mem::replace(&mut m.raum, ziel.clone());
                     m.ziele.clear();
-                    w.sende_raum(&alt, &format!("{name} geht davon."), &[]);
-                    w.sende_raum(&ziel, &format!("{name} kommt herbei."), &[]);
+                    w.sende_raum(&alt, &tf!("{name} geht davon."), &[]);
+                    w.sende_raum(&ziel, &tf!("{name} kommt herbei."), &[]);
                 }
             }
             "wesen_weg" => {
@@ -886,7 +887,7 @@ fn anwenden(w: &mut Welt, aktionen: Vec<Table>) {
                     }
                 }
             }
-            andere => fehler_melden(w, None, &[format!("Unbekannte Aktion '{andere}'.")]),
+            andere => fehler_melden(w, None, &[tf!("Unbekannte Aktion '{andere}'.")]),
         }
     }
 }
@@ -894,7 +895,7 @@ fn anwenden(w: &mut Welt, aktionen: Vec<Table>) {
 /// s:gehe(raum): den Spieler versetzen
 fn gehe(w: &mut Welt, sid: u64, ziel: &str, weg: &str, an: &str) {
     if !w.d.raum_existiert(ziel) {
-        fehler_melden(w, Some(sid), &[format!("s:gehe: Raum '{ziel}' gibt es nicht.")]);
+        fehler_melden(w, Some(sid), &[tf!("s:gehe: Raum '{ziel}' gibt es nicht.")]);
         return;
     }
     crate::kampf::kampf_beenden(w, sid);
@@ -904,8 +905,8 @@ fn gehe(w: &mut Welt, sid: u64, ziel: &str, weg: &str, an: &str) {
         s.sp.besucht.insert(ziel.to_string());
     }
     let name = s.sp.name.clone();
-    let weg = if weg.is_empty() { format!("{name} ist plötzlich verschwunden.") } else { weg.to_string() };
-    let an = if an.is_empty() { format!("{name} ist plötzlich da.") } else { an.to_string() };
+    let weg = if weg.is_empty() { tf!("{name} ist plötzlich verschwunden.") } else { weg.to_string() };
+    let an = if an.is_empty() { tf!("{name} ist plötzlich da.") } else { an.to_string() };
     w.sende_raum(&alt, &weg, &[sid]);
     w.sende_raum(ziel, &an, &[sid]);
     crate::befehle::raum_anzeigen(w, sid);

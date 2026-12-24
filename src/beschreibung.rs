@@ -18,6 +18,7 @@
 //!     rand  = "Jemand hat 'Erbaut im Jahre 312' in den Rand geritzt."
 //!     eimer = { text = "Ein Holzeimer an einer Kette.", geruch = "Er riecht modrig." }
 
+use sprache_makro::t;
 use crate::text::normalisieren;
 use serde::Deserialize;
 use std::collections::BTreeMap;
@@ -34,9 +35,9 @@ impl Sinn {
     /// "Du riechst nichts Besonderes."
     pub fn nichts(self) -> &'static str {
         match self {
-            Sinn::Riechen => "Du riechst nichts Besonderes.",
-            Sinn::Hoeren => "Du hörst nichts Besonderes.",
-            Sinn::Tasten => "Du fühlst nichts Besonderes.",
+            Sinn::Riechen => t!("Du riechst nichts Besonderes."),
+            Sinn::Hoeren => t!("Du hörst nichts Besonderes."),
+            Sinn::Tasten => t!("Du fühlst nichts Besonderes."),
         }
     }
 
@@ -45,7 +46,7 @@ impl Sinn {
         match self {
             Sinn::Riechen => "schnuppert",
             Sinn::Hoeren => "lauscht",
-            Sinn::Tasten => "tastet herum",
+            Sinn::Tasten => t!("tastet herum"),
         }
     }
 }

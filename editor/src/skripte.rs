@@ -1,5 +1,6 @@
 //! Bereich "Skripte": Lua-Dateien in daten/skripte bearbeiten und prüfen.
 
+use sprache_makro::{t, tf};
 use eframe::egui::{self, Color32, RichText};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -21,6 +22,22 @@ befehl{
     end
     s:sende("Du klopfst an den Brunnen. Tief unten hallt es hohl.")
     s:andere(s.name .. " klopft an den Brunnen.")
+  end,
+}
+"#;
+
+const NEUES_SKRIPT_ENGLISCH: &str = r#"-- A new script. Example: a command that only exists in one room.
+befehl{
+  woerter = {"knock"},
+  raum    = "dorfplatz",          -- ID of the room; without raum: everywhere
+  syntax  = "knock on well",
+  hilfe   = "Knock on the well",
+  funktion = function(s, rest, raum)
+    if not rest:find("well") then
+      return false                 -- not meant: the normal commands apply
+    end
+    s:sende("You knock on the well. It echoes hollowly far below.")
+    s:andere(s.name .. " knocks on the well.")
   end,
 }
 "#;
@@ -99,8 +116,8 @@ impl Skriptwerk {
     }
 
     pub fn liste(&mut self, ui: &mut egui::Ui) {
-        ui.heading("📜 Skripte");
-        ui.label(RichText::new("Lua-Dateien in daten/skripte. Damit baust du Befehle und Ereignisse, die es nur in bestimmten Räumen gibt.").color(GRAU).small());
+        ui.heading(t!("📜 Skripte"));
+        ui.label(RichText::new(t!("Lua-Dateien in daten/skripte. Damit baust du Befehle und Ereignisse, die es nur in bestimmten Räumen gibt.")).color(GRAU).small());
         ui.add_space(6.0);
         for (i, d) in self.dateien.iter().enumerate() {
             let name = d.rel.strip_prefix("skripte/").unwrap_or(&d.rel);
@@ -110,13 +127,13 @@ impl Skriptwerk {
             }
         }
         if self.dateien.is_empty() {
-            ui.label(RichText::new("Noch keine Skripte.").color(GRAU));
+            ui.label(RichText::new(t!("Noch keine Skripte.")).color(GRAU));
         }
         ui.add_space(10.0);
         ui.separator();
-        ui.label("Neues Skript:");
+        ui.label(t!("Neues Skript:"));
         ui.horizontal(|ui| {
-            crate::kontext::feld(ui, egui::TextEdit::singleline(&mut self.neu_name).hint_text("z.B. taverne").desired_width(150.0));
+            crate::kontext::feld(ui, egui::TextEdit::singleline(&mut self.neu_name).hint_text(t!("z.B. taverne")).desired_width(150.0));
             let name: String = self
                 .neu_name
                 .trim()
@@ -126,8 +143,8 @@ impl Skriptwerk {
                 .collect();
             let rel = format!("skripte/{name}.lua");
             let frei = !name.is_empty() && !self.dateien.iter().any(|d| d.rel == rel);
-            if ui.add_enabled(frei, egui::Button::new("+ Anlegen")).clicked() {
-                self.dateien.push(Datei { rel, text: NEUES_SKRIPT.to_string(), gespeichert: String::new() });
+            if ui.add_enabled(frei, egui::Button::new(t!("+ Anlegen"))).clicked() {
+                self.dateien.push(Datei { rel, text: crate::welt::in_weltsprache(|| if crate::sprache::en() { NEUES_SKRIPT_ENGLISCH } else { NEUES_SKRIPT }).to_string(), gespeichert: String::new() });
                 self.auswahl = Some(self.dateien.len() - 1);
                 self.neu_name.clear();
             }
@@ -137,17 +154,17 @@ impl Skriptwerk {
     pub fn formular(&mut self, ui: &mut egui::Ui) {
         let Some(i) = self.auswahl.filter(|i| *i < self.dateien.len()) else {
             ui.add_space(12.0);
-            ui.label(RichText::new("Wähle links ein Skript oder lege ein neues an.").strong());
+            ui.label(RichText::new(t!("Wähle links ein Skript oder lege ein neues an.")).strong());
             ui.add_space(8.0);
             spickzettel(ui);
             return;
         };
         ui.horizontal(|ui| {
             ui.heading(&self.dateien[i].rel);
-            if ui.button("✔ Prüfen").on_hover_text("Findet Tippfehler, ohne die Engine zu starten").clicked() {
+            if ui.button(t!("✔ Prüfen")).on_hover_text(t!("Findet Tippfehler, ohne die Engine zu starten")).clicked() {
                 self.pruefung = Some(pruefen(&self.dateien));
             }
-            if ui.button("🗑 Löschen").on_hover_text("Wird beim Speichern gelöscht").clicked() {
+            if ui.button(t!("🗑 Löschen")).on_hover_text(t!("Wird beim Speichern gelöscht")).clicked() {
                 let d = self.dateien.remove(i);
                 if !d.gespeichert.is_empty() {
                     self.geloescht.push(d.rel);
@@ -161,7 +178,7 @@ impl Skriptwerk {
         }
         if let Some((ok, meldungen)) = &self.pruefung {
             if *ok {
-                ui.label(RichText::new("✔ Alle Skripte sind in Ordnung.").color(GRUEN));
+                ui.label(RichText::new(t!("✔ Alle Skripte sind in Ordnung.")).color(GRUEN));
             } else {
                 for m in meldungen {
                     ui.label(RichText::new(m).color(ROT));
@@ -181,7 +198,7 @@ impl Skriptwerk {
         });
         ui.add_space(6.0);
         egui::ScrollArea::vertical().id_salt("spick").show(ui, |ui| {
-            egui::CollapsingHeader::new("Spickzettel: Was ein Skript kann").default_open(false).show(ui, spickzettel);
+            egui::CollapsingHeader::new(t!("Spickzettel: Was ein Skript kann")).default_open(false).show(ui, spickzettel);
         });
     }
 }
@@ -192,11 +209,11 @@ fn pruefen(dateien: &[Datei]) -> (bool, Vec<String>) {
     let mut fehler = Vec::new();
     let lua = match Lua::new_with(StdLib::TABLE | StdLib::STRING | StdLib::MATH | StdLib::UTF8, LuaOptions::default()) {
         Ok(l) => l,
-        Err(e) => return (false, vec![format!("Lua konnte nicht gestartet werden: {e}")]),
+        Err(e) => return (false, vec![tf!("Lua konnte nicht gestartet werden: {e}")]),
     };
     let _ = lua.set_memory_limit(64 * 1024 * 1024);
     if let Err(e) = lua.load(VORSPANN).set_name("vorspann").exec() {
-        return (false, vec![format!("Vorspann: {e}")]);
+        return (false, vec![tf!("Vorspann: {e}")]);
     }
     for d in dateien {
         if let Ok(rm) = lua.globals().get::<Table>("_RM") {
@@ -216,28 +233,28 @@ fn pruefen(dateien: &[Datei]) -> (bool, Vec<String>) {
 
 fn spickzettel(ui: &mut egui::Ui) {
     let zeilen: &[(&str, &str)] = &[
-        ("befehl{ woerter = {...}, raum = \"id\", funktion = function(s, rest, raum) ... end }", "Ein Befehl (raum/gebiet weglassen = überall). return false = nicht gemeint."),
-        ("bei_betreten(\"raum\", function(s, raum) ... end)", "Wenn jemand den Raum betritt (\"*\" = jeder Raum)"),
-        ("bei_verlassen(\"raum\", function(s, raum) ... end)", "Wenn jemand den Raum verlässt"),
-        ("bei_sagen(\"raum\", function(s, text, raum) ... end)", "Wenn jemand im Raum etwas sagt"),
-        ("bei_sieg(\"monster\", function(s, monster, raum) ... end)", "Wenn jemand dieses Monster besiegt"),
-        ("bei_takt(function() ... end)", "Alle paar Sekunden"),
-        ("spaeter(sekunden, function() ... end)", "Etwas später ausführen"),
-        ("s.name  s.raum  s.stufe  s.lp  s.max_lp  s.mp  s.geld", "Werte des Spielers"),
+        ("befehl{ woerter = {...}, raum = \"id\", funktion = function(s, rest, raum) ... end }", t!("Ein Befehl (raum/gebiet weglassen = überall). return false = nicht gemeint.")),
+        ("bei_betreten(\"raum\", function(s, raum) ... end)", t!("Wenn jemand den Raum betritt (\"*\" = jeder Raum)")),
+        ("bei_verlassen(\"raum\", function(s, raum) ... end)", t!("Wenn jemand den Raum verlässt")),
+        ("bei_sagen(\"raum\", function(s, text, raum) ... end)", t!("Wenn jemand im Raum etwas sagt")),
+        ("bei_sieg(\"monster\", function(s, monster, raum) ... end)", t!("Wenn jemand dieses Monster besiegt")),
+        ("bei_takt(function() ... end)", t!("Alle paar Sekunden")),
+        ("spaeter(sekunden, function() ... end)", t!("Etwas später ausführen")),
+        ("s.name  s.raum  s.stufe  s.lp  s.max_lp  s.mp  s.geld", t!("Werte des Spielers")),
         ("s.rasse  s.gilde  s.berufe  s.inventar  s.angelegt  s.merker  s.fertigkeiten", ""),
-        ("s:sende(text)   s:andere(text)", "An den Spieler / an alle anderen im Raum"),
-        ("s:hat(id)   s:gib(id)   s:nimm(id)", "Gegenstände"),
-        ("s:geld_aendern(n)   s:zahle(n)", "Geld (zahle gibt false, wenn es nicht reicht)"),
-        ("s:heile(n)   s:schade(n)   s:mana(n)   s:erfahrung(n)", "Werte ändern"),
-        ("s:gehe(raum, text_weg, text_an)", "In einen anderen Raum versetzen"),
-        ("s:merke(name, wert)   s.merker.name", "Dauerhaft merken (z.B. \"schon gefunden\")"),
-        ("s:befehl(\"schau\")   s:zauber(id)   s:fortschritt(ziel)", "Befehl ausführen, Zauberwirkung, Quest-Schritt art = \"skript\""),
-        ("raum.id  raum.name  raum.gegenstaende  raum.monster  raum.spieler", "Der Raum"),
-        ("welt.sende_raum(raum, text)   welt.sende_alle(text)", "Nachrichten"),
-        ("welt.lege(raum, id)   welt.entferne(raum, id)   welt.erschaffe(raum, monster)", "Gegenstände und Monster"),
-        ("welt.merke(name, wert)   welt.merker.name", "Für die ganze Welt merken"),
-        ("welt.zeit.stunde  .tageszeit  .jahreszeit  .wetter", "Tag und Nacht (wenn eingeschaltet)"),
-        ("math.random(1, 6)   string.find   print(...)", "Lua selbst; print schreibt in die Server-Konsole"),
+        ("s:sende(text)   s:andere(text)", t!("An den Spieler / an alle anderen im Raum")),
+        ("s:hat(id)   s:gib(id)   s:nimm(id)", &crate::schema::gross("Gegenstände")),
+        ("s:geld_aendern(n)   s:zahle(n)", t!("Geld (zahle gibt false, wenn es nicht reicht)")),
+        ("s:heile(n)   s:schade(n)   s:mana(n)   s:erfahrung(n)", t!("Werte ändern")),
+        ("s:gehe(raum, text_weg, text_an)", t!("In einen anderen Raum versetzen")),
+        ("s:merke(name, wert)   s.merker.name", t!("Dauerhaft merken (z.B. \"schon gefunden\")")),
+        ("s:befehl(\"schau\")   s:zauber(id)   s:fortschritt(ziel)", t!("Befehl ausführen, Zauberwirkung, Quest-Schritt art = \"skript\"")),
+        ("raum.id  raum.name  raum.gegenstaende  raum.monster  raum.spieler", t!("Der Raum")),
+        ("welt.sende_raum(raum, text)   welt.sende_alle(text)", t!("Nachrichten")),
+        ("welt.lege(raum, id)   welt.entferne(raum, id)   welt.erschaffe(raum, monster)", t!("Gegenstände und Monster")),
+        ("welt.merke(name, wert)   welt.merker.name", t!("Für die ganze Welt merken")),
+        ("welt.zeit.stunde  .tageszeit  .jahreszeit  .wetter", t!("Tag und Nacht (wenn eingeschaltet)")),
+        ("math.random(1, 6)   string.find   print(...)", t!("Lua selbst; print schreibt in die Server-Konsole")),
     ];
     egui::Grid::new("spickzettel").num_columns(2).spacing([12.0, 4.0]).striped(true).show(ui, |ui| {
         for (code, text) in zeilen {
@@ -246,5 +263,5 @@ fn spickzettel(ui: &mut egui::Ui) {
             ui.end_row();
         }
     });
-    ui.label(RichText::new("Mehr in der ANLEITUNG, Kapitel „Skripte“.").color(GRAU));
+    ui.label(RichText::new(t!("Mehr in der ANLEITUNG, Kapitel „Skripte“.")).color(GRAU));
 }

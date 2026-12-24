@@ -5,6 +5,7 @@
 //! Diese Datei benutzen Engine UND Welteditor (dort per `#[path]` eingebunden).
 //! Beide haben dieselbe Versionsnummer.
 
+use sprache_makro::{t, tf};
 use std::fs;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -58,11 +59,11 @@ pub fn neueste_version(zeit: Duration) -> Result<Release, String> {
         .set("Accept", "application/vnd.github+json")
         .call()
         .map_err(|e| match e {
-            ureq::Error::Status(404, _) => "Es gibt noch keine veröffentlichte Version.".to_string(),
-            e => format!("GitHub ist nicht erreichbar: {e}"),
+            ureq::Error::Status(404, _) => t!("Es gibt noch keine veröffentlichte Version.").to_string(),
+            e => tf!("GitHub ist nicht erreichbar: {e}"),
         })?
         .into_json()
-        .map_err(|e| format!("Unerwartete Antwort von GitHub: {e}"))?;
+        .map_err(|e| tf!("Unerwartete Antwort von GitHub: {e}"))?;
     let tag = antwort["tag_name"].as_str().unwrap_or_default();
     let dateien = antwort["assets"]
         .as_array()
@@ -80,9 +81,10 @@ pub fn neueste_version(zeit: Duration) -> Result<Release, String> {
     })
 }
 
-/// Nur den Abschnitt "## Was ist neu?" aus dem Release-Text.
+/// Nur den Abschnitt "## Was ist neu?" aus dem Release-Text (auf Englisch "## What's new?", wenn es ihn gibt).
 pub fn neuerungen(notizen: &str) -> Option<String> {
-    let start = notizen.find("## Was ist neu?")? + "## Was ist neu?".len();
+    let abschnitt = |titel: &str| notizen.find(titel).map(|p| p + titel.len());
+    let start = crate::sprache::en().then(|| abschnitt("## What's new?")).flatten().or_else(|| abschnitt("## Was ist neu?"))?;
     let rest = &notizen[start..];
     let ende = rest.find("\n## ").unwrap_or(rest.len());
     let text = rest[..ende].trim();
@@ -101,8 +103,8 @@ pub fn beim_start_pruefen() {
         if let Ok(r) = neueste_version(Duration::from_secs(4)) {
             if ist_neuer(&r.version, VERSION) {
                 println!();
-                println!("  *** Neue Version {} verfügbar (du hast {VERSION}). ***", r.version);
-                println!("  *** Zum Aktualisieren: Server beenden und 'rmengine --update' ausführen. ***");
+                println!("{}", tf!("  *** Neue Version {} verfügbar (du hast {VERSION}). ***", r.version));
+                println!("{}", t!("  *** Zum Aktualisieren: Server beenden und 'rmengine --update' ausführen. ***"));
                 println!();
             }
         }
@@ -116,20 +118,20 @@ pub fn programme_aktualisieren(r: &Release, programme: &[&str], melden: &mut dyn
     let mut fertig = Vec::new();
     for programm in programme {
         let Some(pfad) = programm_pfad(programm).filter(|p| p.exists()) else {
-            melden(format!("{programm}: liegt nicht hier – übersprungen."));
+            melden(tf!("{programm}: liegt nicht hier – übersprungen."));
             continue;
         };
-        let name = asset_name(programm).ok_or("Für dieses Betriebssystem gibt es kein automatisches Update.")?;
+        let name = asset_name(programm).ok_or(t!("Für dieses Betriebssystem gibt es kein automatisches Update."))?;
         let url = r
             .dateien
             .iter()
             .find(|(n, _)| *n == name)
             .map(|(_, u)| u.clone())
-            .ok_or_else(|| format!("Im Release fehlt die Datei '{name}'."))?;
-        melden(format!("Lade {name} herunter ..."));
+            .ok_or_else(|| tf!("Im Release fehlt die Datei '{name}'."))?;
+        melden(tf!("Lade {name} herunter ..."));
         let daten = herunterladen(&url)?;
         if daten.len() < 100_000 {
-            return Err(format!("{name}: Die heruntergeladene Datei ist zu klein – Update abgebrochen."));
+            return Err(tf!("{name}: Die heruntergeladene Datei ist zu klein – Update abgebrochen."));
         }
         programm_ersetzen(&pfad, &daten)?;
         melden(format!("{programm} aktualisiert."));
@@ -152,30 +154,30 @@ pub fn programme_aktualisieren(r: &Release, programme: &[&str], melden: &mut dyn
 /// Der Update-Vorgang der Engine (`rmengine --update`): Engine und Editor.
 #[allow(dead_code)]
 pub fn aktualisieren() -> Result<(), String> {
-    println!("RMengine {VERSION} – suche nach Updates ...");
+    println!("{}", tf!("RMengine {VERSION} – suche nach Updates ..."));
     let r = neueste_version(Duration::from_secs(20))?;
     if !ist_neuer(&r.version, VERSION) {
-        println!("Du hast bereits die neueste Version ({VERSION}).");
+        println!("{}", tf!("Du hast bereits die neueste Version ({VERSION})."));
         return Ok(());
     }
-    println!("Neue Version gefunden: {}\n", r.version);
+    println!("{}", tf!("Neue Version gefunden: {}\n", r.version));
     if let Some(neu) = neuerungen(&r.notizen) {
-        println!("Was ist neu?\n{neu}\n");
+        println!("{}", tf!("Was ist neu?\n{neu}\n"));
     }
     programme_aktualisieren(&r, &[ENGINE, EDITOR], &mut |t| println!("{t}"))?;
-    println!("Fertig! RMengine ist jetzt auf Version {}.", r.version);
-    println!("Deine Welt im Ordner 'daten' und die Spielstände wurden nicht verändert.");
+    println!("{}", tf!("Fertig! RMengine ist jetzt auf Version {}.", r.version));
+    println!("{}", t!("Deine Welt im Ordner 'daten' und die Spielstände wurden nicht verändert."));
     Ok(())
 }
 
 fn herunterladen(url: &str) -> Result<Vec<u8>, String> {
-    let antwort = agent(Duration::from_secs(300)).get(url).call().map_err(|e| format!("Download fehlgeschlagen: {e}"))?;
+    let antwort = agent(Duration::from_secs(300)).get(url).call().map_err(|e| tf!("Download fehlgeschlagen: {e}"))?;
     let mut daten = Vec::new();
     antwort
         .into_reader()
         .take(200 * 1024 * 1024)
         .read_to_end(&mut daten)
-        .map_err(|e| format!("Download abgebrochen: {e}"))?;
+        .map_err(|e| tf!("Download abgebrochen: {e}"))?;
     Ok(daten)
 }
 
@@ -186,7 +188,7 @@ fn programm_ersetzen(programm: &Path, daten: &[u8]) -> Result<(), String> {
     let alt = mit_endung(programm, "alt");
     let _ = fs::remove_file(&alt);
     {
-        let mut f = fs::File::create(&neu).map_err(|e| format!("Kann nicht schreiben ({}): {e}", neu.display()))?;
+        let mut f = fs::File::create(&neu).map_err(|e| tf!("Kann nicht schreiben ({}): {e}", neu.display()))?;
         f.write_all(daten).map_err(|e| e.to_string())?;
     }
     #[cfg(unix)]
@@ -194,10 +196,10 @@ fn programm_ersetzen(programm: &Path, daten: &[u8]) -> Result<(), String> {
         use std::os::unix::fs::PermissionsExt;
         fs::set_permissions(&neu, fs::Permissions::from_mode(0o755)).map_err(|e| e.to_string())?;
     }
-    fs::rename(programm, &alt).map_err(|e| format!("Kann das alte Programm nicht beiseitelegen: {e}"))?;
+    fs::rename(programm, &alt).map_err(|e| tf!("Kann das alte Programm nicht beiseitelegen: {e}"))?;
     if let Err(e) = fs::rename(&neu, programm) {
         let _ = fs::rename(&alt, programm); // zurückrollen
-        return Err(format!("Kann das neue Programm nicht einsetzen: {e}"));
+        return Err(tf!("Kann das neue Programm nicht einsetzen: {e}"));
     }
     Ok(())
 }
@@ -239,7 +241,7 @@ pub fn neustart() -> ! {
         use std::os::unix::process::CommandExt;
         // exec ersetzt den laufenden Prozess; offene Verbindungen werden dabei geschlossen
         let fehler = std::process::Command::new(&programm).args(&args).exec();
-        eprintln!("Neustart fehlgeschlagen: {fehler}");
+        eprintln!("{}", tf!("Neustart fehlgeschlagen: {fehler}"));
         std::process::exit(1);
     }
     #[cfg(not(unix))]

@@ -3,6 +3,7 @@
 //! Die Spielzeit wird aus der echten Uhrzeit berechnet – sie läuft also
 //! auch weiter, wenn der Server aus ist, und alle sehen dieselbe Zeit.
 
+use sprache_makro::{t, tf};
 use crate::daten::{JAHRESZEITEN, TAGESZEITEN};
 use crate::welt::Welt;
 use rand::Rng;
@@ -29,7 +30,7 @@ impl Zeitpunkt {
         JAHRESZEITEN[self.jahreszeit]
     }
     pub fn tageszeit_name(&self) -> &'static str {
-        ["Morgen", "Tag", "Abend", "Nacht"][self.tageszeit]
+        [t!("Morgen"), t!("Tag"), t!("Abend"), t!("Nacht")][self.tageszeit]
     }
 }
 
@@ -171,21 +172,21 @@ pub fn raum_zusatz(w: &Welt, raum: &str) -> Option<String> {
 /// Befehl "zeit": Uhrzeit, Datum, Wetter
 pub fn befehl(w: &Welt, sid: u64) {
     let Some(z) = jetzt(w) else {
-        w.sende(sid, "In dieser Welt gibt es keine Uhrzeit.");
+        w.sende(sid, t!("In dieser Welt gibt es keine Uhrzeit."));
         return;
     };
-    let mut t = format!(
+    let mut t = tf!(
         "Es ist {:02}:{:02} Uhr – {}. Heute ist der {}. Tag des {} im Jahr {}.",
         z.stunde,
         z.minute,
         z.tageszeit_name(),
         z.tag,
-        ["Frühlings", "Sommers", "Herbstes", "Winters"][z.jahreszeit],
+        [t!("Frühlings"), t!("Sommers"), t!("Herbstes"), t!("Winters")][z.jahreszeit],
         z.jahr
     );
     if let Some(x) = wetter(w) {
-        let wo = if w.spieler.get(&sid).is_some_and(|s| drinnen(w, &s.sp.raum)) { " (draußen)" } else { "" };
-        t.push_str(&format!("\nWetter{wo}: {}", x.name));
+        let wo = if w.spieler.get(&sid).is_some_and(|s| drinnen(w, &s.sp.raum)) { t!(" (draußen)") } else { "" };
+        t.push_str(&tf!("\nWetter{wo}: {}", x.name));
     }
     w.sende(sid, &t);
 }

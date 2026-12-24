@@ -2,6 +2,8 @@
 //!
 //! Gespeichert wird nur, was vom Standard abweicht. Kommentare bleiben erhalten.
 
+use crate::sprache::begriff;
+use sprache_makro::{t, tf};
 use crate::befehlsliste::{self, EINGEBAUT, RICHTUNGSWOERTER, ROLLEN};
 use crate::welt::{kommentar_ans_ende, kommentare_umverteilen, praefix, praefix_voranstellen, s, setze_liste, setze_text, wert_setzen};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -28,15 +30,16 @@ impl Befehl {
     pub fn standard(&self) -> &'static befehlsliste::Eingebaut {
         befehlsliste::finde(self.id).expect("eingebaut")
     }
-    fn aus_standard(e: &'static befehlsliste::Eingebaut) -> Befehl {
-        Befehl {
+    /// Wie in der Engine: Wörter und Hilfe in der Sprache der Welt
+    pub fn aus_standard(e: &'static befehlsliste::Eingebaut) -> Befehl {
+        crate::welt::in_weltsprache(|| Befehl {
             id: e.id,
-            woerter: e.woerter.iter().map(|w| w.to_string()).collect(),
+            woerter: befehlsliste::standard_woerter(e.id),
             rolle: e.rolle.to_string(),
             aktiv: true,
-            hilfe: e.hilfe.to_string(),
-            syntax: e.syntax.to_string(),
-        }
+            hilfe: begriff(e.hilfe).to_string(),
+            syntax: begriff(e.syntax).to_string(),
+        })
     }
     pub fn ist_standard(&self) -> bool {
         *self == Befehl::aus_standard(self.standard())
@@ -100,7 +103,7 @@ impl Befehlswerk {
         let dateien = datei_liste(ordner);
         for rel in &dateien {
             let text = fs::read_to_string(ordner.join(rel)).map_err(|e| format!("{rel}: {e}"))?;
-            let doc: DocumentMut = text.parse().map_err(|e| format!("Fehler in '{rel}':\n{e}"))?;
+            let doc: DocumentMut = text.parse().map_err(|e| tf!("Fehler in '{rel}':\n{e}"))?;
             if let Some(t) = doc.get("befehl").and_then(|i| i.as_table()) {
                 for (id, item) in t.iter() {
                     let Some(a) = item.as_table() else { continue };
@@ -173,10 +176,10 @@ impl Befehlswerk {
                 return;
             }
             if RICHTUNGSWOERTER.contains(&w.as_str()) {
-                p.push((false, format!("'{w}' ({wer}) ist auch eine Richtung – zum Gehen muss man dann 'gehe {w}' tippen.")));
+                p.push((false, tf!("'{w}' ({wer}) ist auch eine Richtung – zum Gehen muss man dann 'gehe {w}' tippen.")));
             }
             match belegt.get(&w) {
-                Some(anderer) if *anderer != wer => p.push((true, format!("Das Wort '{w}' gehört zu {anderer} und zu {wer}."))),
+                Some(anderer) if *anderer != wer => p.push((true, tf!("Das Wort '{w}' gehört zu {anderer} und zu {wer}."))),
                 Some(_) => {}
                 None => {
                     belegt.insert(w, wer);
@@ -185,35 +188,35 @@ impl Befehlswerk {
         };
         for b in &self.befehle {
             if !ROLLEN.contains(&b.rolle.as_str()) {
-                p.push((true, format!("Befehl '{}': Rolle '{}' gibt es nicht.", b.id, b.rolle)));
+                p.push((true, tf!("Befehl '{}': Rolle '{}' gibt es nicht.", b.id, b.rolle)));
             }
             if b.woerter.iter().all(|w| w.trim().is_empty()) {
-                p.push((true, format!("Befehl '{}': Es fehlt mindestens ein Wort. Zum Abschalten 'aktiv' ausschalten.", b.id)));
+                p.push((true, tf!("Befehl '{}': Es fehlt mindestens ein Wort. Zum Abschalten 'aktiv' ausschalten.", b.id)));
             }
             if !b.aktiv {
                 if matches!(b.id, "hilfe" | "ende") {
-                    p.push((false, format!("Befehl '{}' ist abgeschaltet – ohne ihn kommen Spieler kaum zurecht.", b.id)));
+                    p.push((false, tf!("Befehl '{}' ist abgeschaltet – ohne ihn kommen Spieler kaum zurecht.", b.id)));
                 }
                 continue;
             }
             for w in &b.woerter {
-                eintragen(&mut p, w, format!("Befehl '{}'", b.id));
+                eintragen(&mut p, w, tf!("Befehl '{}'", b.id));
             }
         }
         for (i, g) in self.gesten.iter().enumerate() {
-            let name = g.woerter.first().cloned().unwrap_or_else(|| format!("Nr. {}", i + 1));
+            let name = g.woerter.first().cloned().unwrap_or_else(|| tf!("Nr. {}", i + 1));
             if g.woerter.iter().all(|w| w.trim().is_empty()) {
-                p.push((true, format!("Geste {name}: Es fehlen die Wörter.")));
+                p.push((true, tf!("Geste {name}: Es fehlen die Wörter.")));
             }
             if g.selbst.trim().is_empty() && g.selbst_ziel.trim().is_empty() {
-                p.push((true, format!("Geste '{name}': Es fehlt der Text 'selbst' (oder 'selbst_ziel').")));
+                p.push((true, tf!("Geste '{name}': Es fehlt der Text 'selbst' (oder 'selbst_ziel').")));
             }
             if !ROLLEN.contains(&g.rolle.as_str()) {
-                p.push((true, format!("Geste '{name}': Rolle '{}' gibt es nicht.", g.rolle)));
+                p.push((true, tf!("Geste '{name}': Rolle '{}' gibt es nicht.", g.rolle)));
             }
             if g.aktiv {
                 for w in &g.woerter {
-                    eintragen(&mut p, w, format!("Geste '{name}'"));
+                    eintragen(&mut p, w, tf!("Geste '{name}'"));
                 }
             }
         }
@@ -272,13 +275,13 @@ impl Befehlswerk {
                 t.set_implicit(true);
                 doc.insert("befehl", Item::Table(t));
             }
-            let oben = doc.get_mut("befehl").and_then(|i| i.as_table_mut()).ok_or("befehl ist keine Tabelle")?;
+            let oben = doc.get_mut("befehl").and_then(|i| i.as_table_mut()).ok_or(t!("befehl ist keine Tabelle"))?;
             if !oben.contains_key(b.id) {
                 let mut t = Table::new();
                 t.decor_mut().set_prefix("\n");
                 oben.insert(b.id, Item::Table(t));
             }
-            let t = oben.get_mut(b.id).and_then(|i| i.as_table_mut()).ok_or("Befehl ist keine Tabelle")?;
+            let t = oben.get_mut(b.id).and_then(|i| i.as_table_mut()).ok_or(t!("Befehl ist keine Tabelle"))?;
             if b.woerter != st.woerter {
                 setze_liste(t, "woerter", &b.woerter);
             } else {

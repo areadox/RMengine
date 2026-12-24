@@ -6,9 +6,11 @@ With RMengine you build a world **without programming**. The whole
 world is in text files in the folder `daten/`. You change a file, type
 `neuladen` (reload) in the game, and the change is there. No restart is needed for this.
 
-> The game, its commands and the names in the data files are in German and must be written
-> exactly as shown. This guide explains their meaning in English. Example texts from the
-> sample world are left in German.
+> The game and the world editor are available in German and English, see
+> [Language](#language-german-or-english). This guide shows the German commands with their
+> meaning; in an English world you can type the English words instead. The names in the data
+> files (`beschreibung`, `gegner` ...) are always German and must be written exactly as shown.
+> Example texts from the sample world are left in German.
 
 ---
 
@@ -75,6 +77,110 @@ The empty world has a complete `welt.toml` (with explanations,
 terrain types, money and display), a starting room and the usual folders.
 An existing world is never overwritten. Open the folder in the
 world editor and start building.
+
+### Language: German or English
+
+Every world has a language. It is set in `welt.toml`:
+
+```toml
+[welt]
+sprache = "en"     # or "de"
+```
+
+- It applies to everything the engine itself says: help, messages, score,
+  player's book, checks and server console. **Your own texts** (rooms, items,
+  conversations ...) are not translated.
+- With `"en"` there are English commands (table below). The German words keep working.
+- The names of fields and values in the TOML files (`beschreibung`, `gegner` ...) and the
+  Lua functions stay German in both languages. The editor shows the English meaning.
+- `rmengine myworld --new-world --language en` creates an empty English world.
+  Without `--language` the system language is used.
+- The **world editor** has its own setting: 🌍 Worlds → *Sprache / Language*.
+- The command line options also exist in English: `--check`, `--new-world`, `--remote`,
+  `--remote-off`, `--no-update-check`.
+
+| English | German |
+|---|---|
+| `look`, `examine`, `l`, `x` | `schau` |
+| `smell` | `riech` |
+| `listen` | `hoer` |
+| `touch`, `feel` | `taste` |
+| `go`, `walk` | `gehe` |
+| `map` | `karte` |
+| `worldmap` | `weltkarte` |
+| `time`, `weather` | `zeit` |
+| `open` | `oeffnen` |
+| `close` | `schliessen` |
+| `unlock` | `aufschliessen` |
+| `lock` | `abschliessen` |
+| `take`, `get` | `nimm` |
+| `drop` | `lege` |
+| `inventory`, `i`, `inv` | `inventar` |
+| `put` | `stecke` |
+| `wear`, `wield`, `equip` | `anlegen` |
+| `remove` | `ausziehen` |
+| `use`, `drink`, `eat` | `benutze` |
+| `give` | `gib` |
+| `say` | `sage` |
+| `ask` | `frage` |
+| `talk` | `rede` |
+| `emote`, `me` | `emote` |
+| `shout`, `yell` | `rufe` |
+| `who` | `wer` |
+| `kill`, `attack` | `toete` |
+| `consider`, `con` | `schaetze` |
+| `dodge`, `duck` | `ausweichen` |
+| `stance` | `haltung` |
+| `flee` | `flieh` |
+| `stop` | `stopp` |
+| `revive` | `wiederbeleben` |
+| `release` | `aufgeben` |
+| `spells` | `zauber` |
+| `cast` | `zaubere` |
+| `special`, `technique` | `spezial` |
+| `ready` | `bereite` |
+| `effects`, `affects`, `buffs` | `wirkungen` |
+| `shop`, `goods` | `waren` |
+| `buy` | `kaufe` |
+| `sell` | `verkaufe` |
+| `learn` | `lerne` |
+| `money` | `geld` |
+| `quests`, `quest`, `journal` | `aufgaben` |
+| `accept` | `annehmen` |
+| `turnin`, `handin` | `abgeben` |
+| `abandon` | `abbrechen` |
+| `race` | `rasse` |
+| `guild` | `gilde` |
+| `professions`, `profession` | `beruf` |
+| `join` | `beitreten` |
+| `resign` | `austreten` |
+| `score`, `sc`, `status`, `stats` | `spielstand` |
+| `raise`, `train` | `steigere` |
+| `skills` | `fertigkeiten` |
+| `settings`, `options` | `spielerbuch` |
+| `read` | `lies` |
+| `colour`, `color` | `farbe` |
+| `save` | `speichern` |
+| `help` | `hilfe` |
+| `quit`, `exit` | `ende` |
+| `reload` | `neuladen` |
+| `check` | `pruefen` |
+| `where` | `wo` |
+| `goto` | `springe` |
+| `create` | `erschaffe` |
+| `summon` | `beschwoere` |
+| `list` | `liste` |
+| `reset` | `zuruecksetzen` |
+| `role` | `rolle` |
+| `kick` | `rauswerfen` |
+| `announce` | `verkuende` |
+| `teach` | `lehre` |
+| `giveexp` | `erfahrung` |
+| `givemoney` | `gebegeld` |
+| `saveall` | `speichernalle` |
+
+Directions: `north`/`n`, `east`/`e`, `south`/`s`, `west`/`w`, `northeast`/`ne` ..., `up`/`u`,
+`down`/`d`, `enter`, `leave`.
 
 ### Connecting
 

@@ -16,6 +16,7 @@
 //! | ausdauer   | Ausdauer alle `intervall` Sekunden    |
 //! | schaden    | (auf Gegner) Schaden alle `intervall` Sekunden, z.B. Gift |
 
+use sprache_makro::{t, tf};
 use crate::daten::{WirkungDef, ZauberDef};
 use crate::welt::Welt;
 use std::time::{Duration, Instant};
@@ -69,15 +70,15 @@ impl Effekt {
     /// Kurzbeschreibung für die Liste, z.B. "Schild (fängt noch 12 ab)"
     pub fn beschreibung(&self, w: &Welt) -> String {
         match self.art.as_str() {
-            "schild" => format!("Schild, fängt noch {} Schaden ab", self.rest.max(0)),
-            "ruestung" => format!("Rüstung {:+}", self.wert),
+            "schild" => tf!("Schild, fängt noch {} Schaden ab", self.rest.max(0)),
+            "ruestung" => tf!("Rüstung {:+}", self.wert),
             "bonus" => format!("{} {:+}", w.d.anzeigename(&self.attribut), self.wert),
-            "kraft" => format!("Schaden {:+}%", self.wert),
-            "tempo" => format!("Angriffstempo {:+}%", self.wert),
-            "heilen" => format!("{:+} LP alle {:.0} s", self.wert, self.intervall.unwrap_or_default().as_secs_f64()),
-            "mana" => format!("{:+} Mana alle {:.0} s", self.wert, self.intervall.unwrap_or_default().as_secs_f64()),
-            "ausdauer" => format!("{:+} Ausdauer alle {:.0} s", self.wert, self.intervall.unwrap_or_default().as_secs_f64()),
-            "schaden" => format!("{} Schaden alle {:.0} s", self.wert, self.intervall.unwrap_or_default().as_secs_f64()),
+            "kraft" => tf!("Schaden {:+}%", self.wert),
+            "tempo" => tf!("Angriffstempo {:+}%", self.wert),
+            "heilen" => tf!("{:+} LP alle {:.0} s", self.wert, self.intervall.unwrap_or_default().as_secs_f64()),
+            "mana" => tf!("{:+} Mana alle {:.0} s", self.wert, self.intervall.unwrap_or_default().as_secs_f64()),
+            "ausdauer" => tf!("{:+} Ausdauer alle {:.0} s", self.wert, self.intervall.unwrap_or_default().as_secs_f64()),
+            "schaden" => tf!("{} Schaden alle {:.0} s", self.wert, self.intervall.unwrap_or_default().as_secs_f64()),
             a => a.to_string(),
         }
     }
@@ -162,9 +163,9 @@ fn ende_melden(s: &crate::welt::Sitzung, e: &Effekt, zerbrochen: bool) {
     let t = if !e.ende_text.is_empty() {
         e.ende_text.clone()
     } else if zerbrochen {
-        format!("Dein Schild ({}) zerbricht.", e.name)
+        tf!("Dein Schild ({}) zerbricht.", e.name)
     } else {
-        format!("Die Wirkung von {} lässt nach.", e.name)
+        tf!("Die Wirkung von {} lässt nach.", e.name)
     };
     s.sende(&format!("{{grau}}{t}{{/}}"));
 }
@@ -237,7 +238,7 @@ pub fn takt(w: &mut Welt) -> Vec<u64> {
                 } else {
                     String::new()
                 };
-                w.sende(sid, &format!("{monster} leidet unter {name}.{zahl}"));
+                w.sende(sid, &tf!("{monster} leidet unter {name}.{zahl}"));
                 geaendert.push(sid);
             }
             if tot {
@@ -254,13 +255,13 @@ pub fn anzeigen(w: &Welt, sid: u64) {
     let Some(s) = w.spieler.get(&sid) else { return };
     let jetzt = Instant::now();
     if s.effekte.is_empty() {
-        w.sende(sid, "Gerade wirkt nichts auf dich.");
+        w.sende(sid, t!("Gerade wirkt nichts auf dich."));
         return;
     }
-    let mut t = String::from("{fett}Was gerade auf dich wirkt:{/}\n");
+    let mut t = String::from(t!("{fett}Was gerade auf dich wirkt:{/}\n"));
     for e in &s.effekte {
         let rest = e.bis.saturating_duration_since(jetzt).as_secs();
-        t.push_str(&format!("  {{hellcyan}}{:<20}{{/}} {} {{grau}}(noch {rest} s){{/}}\n", e.name, e.beschreibung(w)));
+        t.push_str(&tf!("  {{hellcyan}}{:<20}{{/}} {} {{grau}}(noch {rest} s){{/}}\n", e.name, e.beschreibung(w)));
     }
     w.sende(sid, t.trim_end());
 }

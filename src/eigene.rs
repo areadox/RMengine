@@ -4,6 +4,7 @@
 //! Abklingzeit ...), zeigt Texte wie eine Geste und hat Wirkungen
 //! (Heilen, Geld, Gegenstände, Teleport, Zauberwirkung, weitere Befehle).
 
+use sprache_makro::{t, tf};
 use crate::befehle::{finde_monster, finde_spieler_im_raum, wirkung_anwenden};
 use crate::daten::EigenerBefehlDef;
 use crate::spieler::Rolle;
@@ -41,7 +42,7 @@ fn ding_finden(w: &Welt, sid: u64, b: &EigenerBefehlDef, such: &str) -> Result<S
         if let Some(i) = crate::befehle::finde_gegenstand(&w.d, l, such) {
             let id = &l[i];
             let t = if b.falscher_gegenstand.trim().is_empty() {
-                format!("Mit {} geht das nicht.", w.d.gegenstand_dativ(id))
+                tf!("Mit {} geht das nicht.", w.d.gegenstand_dativ(id))
             } else {
                 b.falscher_gegenstand
                     .replace("{ding_akk}", &w.d.gegenstand_akk(id))
@@ -52,9 +53,9 @@ fn ding_finden(w: &Welt, sid: u64, b: &EigenerBefehlDef, such: &str) -> Result<S
         }
     }
     Err(match ort {
-        "raum" => "So etwas siehst du hier nicht.".into(),
-        "angelegt" => "So etwas hast du nicht angelegt.".into(),
-        _ => "So etwas hast du nicht dabei.".into(),
+        "raum" => t!("So etwas siehst du hier nicht.").into(),
+        "angelegt" => t!("So etwas hast du nicht angelegt.").into(),
+        _ => t!("So etwas hast du nicht dabei.").into(),
     })
 }
 
@@ -81,7 +82,7 @@ fn ziel_finden(w: &Welt, raum: &str, such: &str) -> Option<Ziel> {
 fn bedingungen(w: &Welt, sid: u64, b: &EigenerBefehlDef) -> Result<(), String> {
     let s = &w.spieler[&sid];
     let sp = &s.sp;
-    let nicht_hier = || if b.nicht_hier.trim().is_empty() { "Das geht hier nicht.".to_string() } else { b.nicht_hier.clone() };
+    let nicht_hier = || if b.nicht_hier.trim().is_empty() { t!("Das geht hier nicht.").to_string() } else { b.nicht_hier.clone() };
     if !b.raeume.is_empty() && !b.raeume.contains(&sp.raum) {
         return Err(nicht_hier());
     }
@@ -92,25 +93,25 @@ fn bedingungen(w: &Welt, sid: u64, b: &EigenerBefehlDef) -> Result<(), String> {
         return Err(nicht_hier());
     }
     if !crate::zeit::passt(w, &b.tageszeiten, &b.jahreszeiten, &b.wetter) {
-        return Err(if b.nicht_jetzt.trim().is_empty() { "Das geht jetzt nicht.".into() } else { b.nicht_jetzt.clone() });
+        return Err(if b.nicht_jetzt.trim().is_empty() { t!("Das geht jetzt nicht.").into() } else { b.nicht_jetzt.clone() });
     }
     if b.nicht_im_kampf && s.kampf_ziel.is_some() {
-        return Err("Nicht mitten im Kampf!".into());
+        return Err(t!("Nicht mitten im Kampf!").into());
     }
     if sp.stufe < b.mindest_stufe {
-        return Err(format!("Dafür musst du mindestens Stufe {} sein.", b.mindest_stufe));
+        return Err(tf!("Dafür musst du mindestens Stufe {} sein.", b.mindest_stufe));
     }
     if !b.gilde.is_empty() && sp.gilde != b.gilde {
         let name = w.d.gilden.get(&b.gilde).map(|g| g.name.clone()).unwrap_or_else(|| b.gilde.clone());
-        return Err(format!("Das können nur Mitglieder der Gilde „{name}“."));
+        return Err(tf!("Das können nur Mitglieder der Gilde „{name}“."));
     }
     if !b.beruf.is_empty() && !sp.berufe.contains(&b.beruf) {
         let name = w.d.berufe.get(&b.beruf).map(|g| g.name.clone()).unwrap_or_else(|| b.beruf.clone());
-        return Err(format!("Dafür brauchst du den Beruf „{name}“."));
+        return Err(tf!("Dafür brauchst du den Beruf „{name}“."));
     }
     if !b.fertigkeit.is_empty() && sp.fertigkeiten.get(&b.fertigkeit).copied().unwrap_or(0) < b.fertigkeit_stufe.max(1) {
         let name = w.d.fertigkeiten.get(&b.fertigkeit).map(|f| f.name.clone()).unwrap_or_else(|| b.fertigkeit.clone());
-        return Err(format!("Dafür brauchst du {name} (mindestens Stufe {}).", b.fertigkeit_stufe.max(1)));
+        return Err(tf!("Dafür brauchst du {name} (mindestens Stufe {}).", b.fertigkeit_stufe.max(1)));
     }
     // Gegenstände: braucht (bleibt) und nimm (wird verbraucht)
     let mut vorrat: Vec<&String> = sp.inventar.iter().chain(sp.ausruestung.values()).collect();
@@ -120,23 +121,23 @@ fn bedingungen(w: &Welt, sid: u64, b: &EigenerBefehlDef) -> Result<(), String> {
                 vorrat.remove(i);
             }
             Some(_) => {}
-            None => return Err(format!("Dafür brauchst du {}.", w.d.gegenstand_akk(g))),
+            None => return Err(tf!("Dafür brauchst du {}.", w.d.gegenstand_akk(g))),
         }
     }
     if let Some(bis) = s.abklingzeiten.get(&format!("befehl:{}", b.id)) {
         let jetzt = Instant::now();
         if *bis > jetzt {
-            return Err(format!("Das kannst du erst in {} Sekunden wieder.", (*bis - jetzt).as_secs() + 1));
+            return Err(tf!("Das kannst du erst in {} Sekunden wieder.", (*bis - jetzt).as_secs() + 1));
         }
     }
     if sp.mana < b.mana_kosten {
-        return Err(format!("Dafür reicht dein Mana nicht ({} nötig).", b.mana_kosten));
+        return Err(tf!("Dafür reicht dein Mana nicht ({} nötig).", b.mana_kosten));
     }
     if sp.ausdauer < b.ausdauer_kosten {
-        return Err(format!("Dafür bist du zu erschöpft ({} Ausdauer nötig).", b.ausdauer_kosten));
+        return Err(tf!("Dafür bist du zu erschöpft ({} Ausdauer nötig).", b.ausdauer_kosten));
     }
     if sp.geld < b.kosten {
-        return Err(format!("Das kostet {} – so viel hast du nicht.", crate::handel::betrag(w, b.kosten)));
+        return Err(tf!("Das kostet {} – so viel hast du nicht.", crate::handel::betrag(w, b.kosten)));
     }
     Ok(())
 }
@@ -145,12 +146,12 @@ fn bedingungen(w: &Welt, sid: u64, b: &EigenerBefehlDef) -> Result<(), String> {
 pub fn ausfuehren(w: &mut Welt, sid: u64, i: usize, rest: &str) {
     let Some(b) = w.d.befehle.eigene.get(i).and_then(|id| w.d.eigene_befehle.get(id)).cloned() else { return };
     if LAEUFT.with(|l| l.borrow().contains(&b.id)) {
-        w.sende(sid, &format!("{{grau}}(„{}“ ruft sich selbst auf – übersprungen.){{/}}", b.woerter.first().cloned().unwrap_or_default()));
+        w.sende(sid, &tf!("{{grau}}(„{}“ ruft sich selbst auf – übersprungen.){{/}}", b.woerter.first().cloned().unwrap_or_default()));
         return;
     }
     let noetig = Rolle::aus_text(&b.rolle).unwrap_or(Rolle::Spieler);
     if w.spieler.get(&sid).is_none_or(|s| s.rolle < noetig) {
-        w.sende(sid, "Wie bitte? Tippe {gelb}hilfe{/} für eine Liste der Befehle.");
+        w.sende(sid, t!("Wie bitte? Tippe {gelb}hilfe{/} für eine Liste der Befehle."));
         return;
     }
     if let Err(m) = bedingungen(w, sid, &b) {
@@ -167,8 +168,8 @@ pub fn ausfuehren(w: &mut Welt, sid: u64, i: usize, rest: &str) {
         if rest.is_empty() {
             let t = if b.ohne_gegenstand.trim().is_empty() {
                 let wort = b.woerter.first().cloned().unwrap_or_default();
-                let art = b.gegenstand_typen.first().map(|t| t.as_str()).unwrap_or("ding");
-                format!("Womit? (z.B. {wort} <{art}>)")
+                let art = b.gegenstand_typen.first().map(|t| t.as_str()).unwrap_or(t!("ding"));
+                tf!("Womit? (z.B. {wort} <{art}>)")
             } else {
                 b.ohne_gegenstand.clone()
             };
@@ -202,13 +203,13 @@ pub fn ausfuehren(w: &mut Welt, sid: u64, i: usize, rest: &str) {
         match ziel_finden(w, &raum, rest) {
             Some(z) => Some(z),
             None => {
-                w.sende(sid, "So jemanden siehst du hier nicht.");
+                w.sende(sid, t!("So jemanden siehst du hier nicht."));
                 return;
             }
         }
     } else {
         if b.selbst.trim().is_empty() && !b.selbst_ziel.trim().is_empty() {
-            w.sende(sid, "Bei wem denn? (Dieser Befehl braucht ein Ziel.)");
+            w.sende(sid, t!("Bei wem denn? (Dieser Befehl braucht ein Ziel.)"));
             return;
         }
         None
@@ -229,7 +230,7 @@ pub fn ausfuehren(w: &mut Welt, sid: u64, i: usize, rest: &str) {
     // Nur zum Essen/Trinken da, aber man ist satt? Dann nichts tun.
     let nur_ernaehrung = b.lp == 0 && b.mp == 0 && b.ausdauer == 0 && b.geld == 0 && b.erfahrung == 0 && b.gib.is_empty() && b.zauber.is_empty() && b.teleport.is_empty();
     if nur_ernaehrung && w.d.ernaehrung.aktiv && crate::ernaehrung::zu_satt(w, sid, b.essen, b.trinken) {
-        w.sende(sid, if b.essen > 0 { "Du bist satt." } else { "Du hast keinen Durst." });
+        w.sende(sid, if b.essen > 0 { t!("Du bist satt.") } else { t!("Du hast keinen Durst.") });
         return;
     }
 
@@ -245,7 +246,7 @@ pub fn ausfuehren(w: &mut Welt, sid: u64, i: usize, rest: &str) {
 
     let erfolg = b.chance == 0 || b.chance >= 100 || rand::thread_rng().gen_range(0..100) < b.chance;
     if !erfolg {
-        let t = if b.misserfolg.trim().is_empty() { "Es gelingt dir nicht.".to_string() } else { fuellen(&b.misserfolg) };
+        let t = if b.misserfolg.trim().is_empty() { t!("Es gelingt dir nicht.").to_string() } else { fuellen(&b.misserfolg) };
         w.sende(sid, &t);
         if !b.misserfolg_andere.trim().is_empty() {
             w.sende_raum(&raum, &fuellen(&b.misserfolg_andere), &[sid]);
@@ -309,26 +310,26 @@ fn ding_pruefen(w: &Welt, sid: u64, was: &str, id: &str) -> Result<(), String> {
     match was {
         "anlegen" => {
             if s.sp.ausruestung.values().any(|x| x == id) && !s.sp.inventar.iter().any(|x| x == id) {
-                return Err(format!("Du hast {} schon angelegt.", w.d.gegenstand_akk(id)));
+                return Err(tf!("Du hast {} schon angelegt.", w.d.gegenstand_akk(id)));
             }
             if g.platz.is_empty() {
-                return Err(gross(&format!("{} kann man nicht anlegen.", w.d.gegenstand_akk(id))));
+                return Err(gross(&tf!("{} kann man nicht anlegen.", w.d.gegenstand_akk(id))));
             }
             if let Some(alt) = s.sp.ausruestung.get(&g.platz) {
-                return Err(format!("Du musst erst {} ausziehen.", w.d.gegenstand_akk(alt)));
+                return Err(tf!("Du musst erst {} ausziehen.", w.d.gegenstand_akk(alt)));
             }
             crate::koerper::platz_pruefen(w, sid, g)?;
             crate::koerper::haende_pruefen(w, sid, g)?;
         }
         "ausziehen" if !s.sp.ausruestung.values().any(|x| x == id) => {
-            return Err(format!("Du hast {} nicht angelegt.", w.d.gegenstand_akk(id)));
+            return Err(tf!("Du hast {} nicht angelegt.", w.d.gegenstand_akk(id)));
         }
         "nehmen" => {
             if !g.tragbar {
-                return Err(gross(&format!("{} kann man nicht mitnehmen.", w.d.gegenstand_akk(id))));
+                return Err(gross(&tf!("{} kann man nicht mitnehmen.", w.d.gegenstand_akk(id))));
             }
             if !crate::behaelter::kann_tragen(w, sid, g.gewicht.max(0)) {
-                return Err("Das ist dir zu schwer.".into());
+                return Err(t!("Das ist dir zu schwer.").into());
             }
         }
         _ => {}
@@ -371,14 +372,14 @@ fn wirkungen(w: &mut Welt, sid: u64, b: &EigenerBefehlDef) {
     }
     if !b.gib.is_empty() {
         let namen: Vec<String> = b.gib.iter().map(|g| w.d.gegenstand_akk(g)).collect();
-        w.sende(sid, &format!("{{gruen}}Du erhältst {}.{{/}}", crate::text::aufzaehlen(&namen)));
+        w.sende(sid, &tf!("{{gruen}}Du erhältst {}.{{/}}", crate::text::aufzaehlen(&namen)));
     }
     if b.lp > 0 {
         wirkung_anwenden(w, sid, "heilen", b.lp, "");
     } else if b.lp < 0 {
         if let Some(s) = w.spieler.get_mut(&sid) {
             s.sp.lebenspunkte = (s.sp.lebenspunkte + b.lp).max(1);
-            s.sende(&format!("{{rot}}Das tut weh! ({} LP){{/}}", b.lp));
+            s.sende(&tf!("{{rot}}Das tut weh! ({} LP){{/}}", b.lp));
         }
     }
     if b.mp != 0 {
@@ -402,10 +403,10 @@ fn wirkungen(w: &mut Welt, sid: u64, b: &EigenerBefehlDef) {
             s.sp.geld += b.geld;
         }
         let t = crate::handel::betrag(w, b.geld);
-        w.sende(sid, &format!("{{hellgelb}}Du erhältst {t}.{{/}}"));
+        w.sende(sid, &tf!("{{hellgelb}}Du erhältst {t}.{{/}}"));
     }
     if b.erfahrung > 0 {
-        w.sende(sid, &format!("{{gelb}}Du erhältst {} Erfahrungspunkte.{{/}}", b.erfahrung));
+        w.sende(sid, &tf!("{{gelb}}Du erhältst {} Erfahrungspunkte.{{/}}", b.erfahrung));
         crate::kampf::erfahrung_geben(w, sid, b.erfahrung);
     }
     if let Some(z) = w.d.zauber.get(&b.zauber).cloned() {
@@ -428,9 +429,9 @@ pub fn hilfe_text(b: &EigenerBefehlDef) -> String {
     if !b.syntax.is_empty() {
         t.push_str(&format!("  {{gelb}}{}{{/}}", b.syntax));
     }
-    t.push_str(&format!("\n  {}\n  {{grau}}Wörter:{{/}} {}", b.hilfe, b.woerter.join(", ")));
+    t.push_str(&tf!("\n  {}\n  {{grau}}Wörter:{{/}} {}", b.hilfe, b.woerter.join(", ")));
     if !b.selbst_ziel.is_empty() {
-        t.push_str("\n  Auch mit Ziel: z.B. mit dem Namen eines Spielers");
+        t.push_str(t!("\n  Auch mit Ziel: z.B. mit dem Namen eines Spielers"));
     }
     t
 }

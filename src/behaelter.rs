@@ -9,10 +9,11 @@
 //!
 //! Tragkraft: tragkraft_basis + Stärke × tragkraft_pro_staerke (welt.toml).
 
+use sprache_makro::{t, tf};
 use crate::befehle::{finde_gegenstand, gruppieren, passt};
 use crate::daten::{Daten, GegenstandDef};
 use crate::spieler::{Behaelter, SpielerDaten};
-use crate::text::{gross, normalisieren};
+use crate::text::{gross, ist_alles, ohne_wort, trennen};
 use crate::welt::Welt;
 
 pub fn ist_behaelter(d: &Daten, id: &str) -> bool {
@@ -62,9 +63,9 @@ pub fn kann_tragen(w: &Welt, sid: u64, zusatz: i32) -> bool {
 pub fn gewicht_text(w: &Welt, sid: u64) -> String {
     let g = tragegewicht(&w.d, &w.spieler[&sid].sp);
     match tragkraft(w, sid) {
-        Some(max) if g > max => format!("{{hellrot}}Gewicht {g}/{max} – überladen!{{/}}"),
-        Some(max) => format!("Gewicht {g}/{max}"),
-        None => format!("Gewicht {g}"),
+        Some(max) if g > max => tf!("{{hellrot}}Gewicht {g}/{max} – überladen!{{/}}"),
+        Some(max) => tf!("Gewicht {g}/{max}"),
+        None => tf!("Gewicht {g}"),
     }
 }
 
@@ -92,10 +93,10 @@ fn behaelter_finden(w: &Welt, sp: &SpielerDaten, such: &str) -> Option<Gegenstan
 /// des Eintrags zurück (oder None für einen neuen Eintrag) – oder einen Grund.
 fn platz_finden(w: &Welt, sp: &SpielerDaten, b: &GegenstandDef, g: &GegenstandDef) -> Result<Option<usize>, String> {
     if !b.nur_typen.is_empty() && !b.nur_typen.contains(&g.typ) {
-        return Err(format!("In {} passt nur: {}.", akkusativ(b), b.nur_typen.join(", ")));
+        return Err(tf!("In {} passt nur: {}.", akkusativ(b), b.nur_typen.join(", ")));
     }
     if g.fassungsvermoegen > 0 {
-        return Err("Behälter kann man nicht ineinander stecken.".into());
+        return Err(t!("Behälter kann man nicht ineinander stecken.").into());
     }
     let passt_in = |inhalt: &[String]| {
         inhalt_gewicht(&w.d, inhalt) + g.gewicht.max(0) <= b.fassungsvermoegen && (b.max_dinge == 0 || (inhalt.len() as u32) < b.max_dinge)
@@ -109,28 +110,28 @@ fn platz_finden(w: &Welt, sp: &SpielerDaten, b: &GegenstandDef, g: &GegenstandDe
     if vorhanden < besitzt(sp, &b.id) && passt_in(&[]) {
         return Ok(None);
     }
-    Err(format!("{} ist voll.", gross(&b.name)))
+    Err(tf!("{} ist voll.", gross(&b.name)))
 }
 
 /// Befehl "stecke <ding|alles> in <behälter>"
 pub fn stecken(w: &mut Welt, sid: u64, rest: &str) {
-    let Some((ding, behaelter)) = rest.rsplit_once(" in ") else {
-        w.sende(sid, "Benutzung: stecke <ding> in <behälter>, z.B. stecke brot in rucksack");
+    let Some((ding, behaelter)) = trennen(rest, &[" in ", " into "]) else {
+        w.sende(sid, t!("Benutzung: stecke <ding> in <behälter>, z.B. stecke brot in rucksack"));
         return;
     };
     let sp = w.spieler[&sid].sp.clone();
     let Some(b) = behaelter_finden(w, &sp, behaelter.trim()) else {
-        w.sende(sid, "So einen Behälter hast du nicht.");
+        w.sende(sid, t!("So einen Behälter hast du nicht."));
         return;
     };
     // Welche Dinge? Den Behälter selbst und andere Behälter nie.
-    let kandidaten: Vec<usize> = if normalisieren(ding) == "alles" {
+    let kandidaten: Vec<usize> = if ist_alles(ding) {
         (0..sp.inventar.len()).filter(|i| !ist_behaelter(&w.d, &sp.inventar[*i])).collect()
     } else {
         match finde_gegenstand(&w.d, &sp.inventar, ding.trim()) {
             Some(i) => vec![i],
             None => {
-                w.sende(sid, "So etwas hast du nicht im Gepäck.");
+                w.sende(sid, t!("So etwas hast du nicht im Gepäck."));
                 return;
             }
         }
@@ -155,7 +156,7 @@ pub fn stecken(w: &mut Welt, sid: u64, rest: &str) {
     }
     let ziel = akkusativ(&b);
     if gesteckt.is_empty() {
-        w.sende(sid, &grund.unwrap_or_else(|| "Da ist nichts, was du hineinstecken könntest.".into()));
+        w.sende(sid, &grund.unwrap_or_else(|| t!("Da ist nichts, was du hineinstecken könntest.").into()));
         return;
     }
     gesteckt.reverse();
@@ -163,7 +164,7 @@ pub fn stecken(w: &mut Welt, sid: u64, rest: &str) {
         .into_iter()
         .map(|(id, n)| if n > 1 { format!("{n}x {}", w.d.gegenstand_name(&id)) } else { w.d.gegenstand_akk(&id) })
         .collect();
-    w.sende(sid, &format!("Du steckst {} in {ziel}.", crate::text::aufzaehlen(&teile)));
+    w.sende(sid, &tf!("Du steckst {} in {ziel}.", crate::text::aufzaehlen(&teile)));
     if let Some(e) = grund {
         w.sende(sid, &format!("{{grau}}{e}{{/}}"));
     }
@@ -171,13 +172,13 @@ pub fn stecken(w: &mut Welt, sid: u64, rest: &str) {
 
 /// "nimm <ding|alles> aus <behälter>" – gibt false zurück, wenn es kein "aus" gibt.
 pub fn herausnehmen(w: &mut Welt, sid: u64, rest: &str) -> bool {
-    let Some((ding, behaelter)) = rest.rsplit_once(" aus ") else { return false };
+    let Some((ding, behaelter)) = trennen(rest, &[" aus ", " from "]) else { return false };
     let sp = w.spieler[&sid].sp.clone();
     let Some(b) = behaelter_finden(w, &sp, behaelter.trim()) else {
         // Vielleicht meint er etwas anderes ("aus" im Namen) – dann normal nehmen
         return false;
     };
-    let alles = normalisieren(ding) == "alles";
+    let alles = ist_alles(ding);
     let mut genommen = Vec::new();
     let mut zu_schwer = false;
     loop {
@@ -207,7 +208,7 @@ pub fn herausnehmen(w: &mut Welt, sid: u64, rest: &str) -> bool {
         aufraeumen(&mut s.sp);
     }
     if genommen.is_empty() {
-        let t = if zu_schwer { "Das wäre dir zu schwer.".to_string() } else { format!("Das ist nicht in {}.", dativ(w, &b)) };
+        let t = if zu_schwer { t!("Das wäre dir zu schwer.").to_string() } else { tf!("Das ist nicht in {}.", dativ(w, &b)) };
         w.sende(sid, &t);
         return true;
     }
@@ -215,9 +216,9 @@ pub fn herausnehmen(w: &mut Welt, sid: u64, rest: &str) -> bool {
         .into_iter()
         .map(|(id, n)| if n > 1 { format!("{n}x {}", w.d.gegenstand_name(&id)) } else { w.d.gegenstand_akk(&id) })
         .collect();
-    w.sende(sid, &format!("Du nimmst {} aus {}.", crate::text::aufzaehlen(&teile), dativ(w, &b)));
+    w.sende(sid, &tf!("Du nimmst {} aus {}.", crate::text::aufzaehlen(&teile), dativ(w, &b)));
     if zu_schwer {
-        w.sende(sid, "{grau}Mehr kannst du nicht tragen.{/}");
+        w.sende(sid, t!("{grau}Mehr kannst du nicht tragen.{/}"));
     }
     true
 }
@@ -238,13 +239,13 @@ fn dativ(_w: &Welt, b: &GegenstandDef) -> String {
     if !b.dativ.is_empty() {
         return artikel_tauschen(&b.dativ, &[("einem ", "dem "), ("einer ", "der ")]);
     }
-    artikel_tauschen(&b.name, &[("ein ", "dem "), ("eine ", "der ")])
+    artikel_tauschen(&b.name, &[("ein ", "dem "), ("eine ", "der "), ("a ", "the "), ("an ", "the ")])
 }
 
 /// "den Rucksack", "die Zaubertasche", "das Kästchen"
 fn akkusativ(b: &GegenstandDef) -> String {
     if b.akkusativ.is_empty() {
-        artikel_tauschen(&b.name, &[("eine ", "die "), ("ein ", "das ")])
+        artikel_tauschen(&b.name, &[("eine ", "die "), ("ein ", "das "), ("a ", "the "), ("an ", "the ")])
     } else {
         artikel_tauschen(&b.akkusativ, &[("einen ", "den "), ("eine ", "die "), ("ein ", "das ")])
     }
@@ -254,7 +255,7 @@ fn akkusativ(b: &GegenstandDef) -> String {
 fn darin(w: &Welt, b: &GegenstandDef) -> String {
     let d = dativ(w, b);
     match d.strip_prefix("dem ") {
-        Some(rest) => format!("Im {rest}"),
+        Some(rest) => tf!("Im {rest}"),
         None => format!("In {d}"),
     }
 }
@@ -288,7 +289,7 @@ pub fn inventar_zeilen(w: &Welt, sid: u64) -> String {
 
 /// "schau rucksack": Inhalt eines Behälters (true = es war ein Behälter).
 pub fn ansehen(w: &Welt, sid: u64, such: &str) -> bool {
-    let such = such.strip_prefix("in ").unwrap_or(such).trim();
+    let such = ohne_wort(such, &["into ", "in "]);
     let sp = &w.spieler[&sid].sp;
     let Some(b) = behaelter_finden(w, sp, such) else { return false };
     if !passt(such, &b.name, &b.id, &b.schluesselwoerter) {
@@ -301,18 +302,18 @@ pub fn ansehen(w: &Welt, sid: u64, such: &str) -> bool {
     }
     let eintraege: Vec<&Behaelter> = sp.behaelter.iter().filter(|e| e.gegenstand == b.id).collect();
     if eintraege.is_empty() {
-        t.push_str(&format!("{} ist leer.", gross(&b.name)));
+        t.push_str(&tf!("{} ist leer.", gross(&b.name)));
     }
     for e in eintraege {
         let roh = inhalt_gewicht(&w.d, &e.inhalt);
-        t.push_str(&format!("Darin {{grau}}({roh}/{}){{/}}:\n", b.fassungsvermoegen));
+        t.push_str(&tf!("Darin {{grau}}({roh}/{}){{/}}:\n", b.fassungsvermoegen));
         for (id, n) in gruppieren(&e.inhalt) {
             t.push_str(&format!("  {}{}\n", if n > 1 { format!("[{n}x] ") } else { String::new() }, w.d.gegenstand_name(&id)));
         }
     }
     let mut info = vec![format!("fasst {}", b.fassungsvermoegen)];
     if b.gewicht_reduktion > 0 {
-        info.push(format!("Inhalt {} % leichter", b.gewicht_reduktion));
+        info.push(tf!("Inhalt {} % leichter", b.gewicht_reduktion));
     }
     if !b.nur_typen.is_empty() {
         info.push(format!("nur {}", b.nur_typen.join(", ")));
