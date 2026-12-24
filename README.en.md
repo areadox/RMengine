@@ -1,5 +1,7 @@
 # RMengine
 
+[🇩🇪 Deutsch](README.md) · 🇬🇧 English
+
 A data-driven MUD driver (engine) in Rust. Rooms, items, monsters,
 skills and spells are managed centrally in simple TOML files,
 and you draw the landscape as a text picture. No programming is needed.
