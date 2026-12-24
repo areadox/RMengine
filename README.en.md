@@ -159,6 +159,10 @@ The world editor (`editor/src/`):
 | `fernwartung.rs` | Connection to the server, fetching and uploading the working copy |
 | `fenster.rs` | Windows "Server" and "Updates"                                     |
 
+## Support
+
+If the program helps you, I'd appreciate a coffee: [ko-fi.com/areadox](https://ko-fi.com/areadox) – voluntary, no strings attached.
+
 ## Licence
 
 Copyright (C) 2026 areadox
