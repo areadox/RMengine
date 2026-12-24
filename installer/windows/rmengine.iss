@@ -31,18 +31,47 @@ OutputBaseFilename=RMengine-Setup-{#AppVersion}
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+; Sprache nach Windows; gefragt wird nur, wenn Windows weder deutsch noch englisch ist
+ShowLanguageDialog=auto
 UninstallDisplayIcon={app}\rmengine.exe
 UninstallDisplayName=RMengine
 
 [Languages]
+Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "german"; MessagesFile: "compiler:Languages\German.isl"
+
+[CustomMessages]
+german.Beispielwelt=Beispielwelt „Eichenhain“ (Dorf, Wald, Händler, Gilden, Quests – zum Ausprobieren)
+english.Beispielwelt=Example world “Eichenhain” (village, forest, traders, guilds, quests – for trying out, in German)
+german.LeereWelt=Leere Welt (nur ein Startraum – zum Selberbauen)
+english.LeereWelt=Empty world (just one starting room – for building your own)
+german.Welt=Welt:
+english.Welt=World:
+german.DesktopSymbol=Verknüpfung auf dem Desktop anlegen
+english.DesktopSymbol=Create a desktop shortcut
+german.Zusaetzlich=Zusätzlich:
+english.Zusaetzlich=Additional:
+german.Starten=RMengine starten
+english.Starten=Start RMengine
+german.Welteditor=Welteditor
+english.Welteditor=World editor
+german.Weltdaten=Weltdaten bearbeiten (Ordner öffnen)
+english.Weltdaten=Edit world data (open folder)
+german.Pruefen=Weltdaten prüfen
+english.Pruefen=Check world data
+german.Updates=Nach Updates suchen
+english.Updates=Check for updates
+german.Deinstallieren=RMengine deinstallieren
+english.Deinstallieren=Uninstall RMengine
+german.JetztStarten=RMengine jetzt starten
+english.JetztStarten=Start RMengine now
 
 [Tasks]
 ; Nur bei der ersten Installation: Beispielwelt oder leere Welt? Bei einem Update
 ; (es gibt schon daten\welt.toml) erscheint die Frage nicht.
-Name: "beispielwelt"; Description: "Beispielwelt „Eichenhain“ (Dorf, Wald, Händler, Gilden, Quests – zum Ausprobieren)"; GroupDescription: "Welt:"; Flags: exclusive; Check: KeineWeltDa
-Name: "leerewelt"; Description: "Leere Welt (nur ein Startraum – zum Selberbauen)"; GroupDescription: "Welt:"; Flags: exclusive unchecked; Check: KeineWeltDa
-Name: "desktopicon"; Description: "Verknüpfung auf dem Desktop anlegen"; GroupDescription: "Zusätzlich:"; Flags: unchecked
+Name: "beispielwelt"; Description: "{cm:Beispielwelt}"; GroupDescription: "{cm:Welt}"; Flags: exclusive; Check: KeineWeltDa
+Name: "leerewelt"; Description: "{cm:LeereWelt}"; GroupDescription: "{cm:Welt}"; Flags: exclusive unchecked; Check: KeineWeltDa
+Name: "desktopicon"; Description: "{cm:DesktopSymbol}"; GroupDescription: "{cm:Zusaetzlich}"; Flags: unchecked
 
 [Files]
 Source: "{#Root}\dist\windows\rmengine.exe"; DestDir: "{app}"; Flags: ignoreversion
@@ -56,21 +85,21 @@ Source: "{#Root}\README.en.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Root}\daten\*"; DestDir: "{app}\daten"; Flags: onlyifdoesntexist uninsneveruninstall recursesubdirs createallsubdirs; Tasks: beispielwelt; Check: BeispielweltNoetig
 
 [Icons]
-Name: "{group}\RMengine starten"; Filename: "{app}\rmengine.exe"; WorkingDir: "{app}"
-Name: "{group}\Welteditor"; Filename: "{app}\rmeditor.exe"; Parameters: """{app}\daten"""; WorkingDir: "{app}"
-Name: "{group}\Weltdaten bearbeiten (Ordner öffnen)"; Filename: "{app}\daten"
-Name: "{group}\Weltdaten prüfen"; Filename: "{cmd}"; Parameters: "/k chcp 65001 >nul & ""{app}\rmengine.exe"" --pruefen"; WorkingDir: "{app}"
-Name: "{group}\Nach Updates suchen"; Filename: "{cmd}"; Parameters: "/k chcp 65001 >nul & ""{app}\rmengine.exe"" --update"; WorkingDir: "{app}"
+Name: "{group}\{cm:Starten}"; Filename: "{app}\rmengine.exe"; WorkingDir: "{app}"
+Name: "{group}\{cm:Welteditor}"; Filename: "{app}\rmeditor.exe"; Parameters: """{app}\daten"""; WorkingDir: "{app}"
+Name: "{group}\{cm:Weltdaten}"; Filename: "{app}\daten"
+Name: "{group}\{cm:Pruefen}"; Filename: "{cmd}"; Parameters: "/k chcp 65001 >nul & ""{app}\rmengine.exe"" --pruefen"; WorkingDir: "{app}"
+Name: "{group}\{cm:Updates}"; Filename: "{cmd}"; Parameters: "/k chcp 65001 >nul & ""{app}\rmengine.exe"" --update"; WorkingDir: "{app}"
 Name: "{group}\Anleitung"; Filename: "{win}\notepad.exe"; Parameters: """{app}\ANLEITUNG.md"""
 Name: "{group}\Guide (English)"; Filename: "{win}\notepad.exe"; Parameters: """{app}\ANLEITUNG.en.md"""
-Name: "{group}\RMengine deinstallieren"; Filename: "{uninstallexe}"
+Name: "{group}\{cm:Deinstallieren}"; Filename: "{uninstallexe}"
 Name: "{userdesktop}\RMengine"; Filename: "{app}\rmengine.exe"; WorkingDir: "{app}"; Tasks: desktopicon
-Name: "{userdesktop}\RMengine Welteditor"; Filename: "{app}\rmeditor.exe"; Parameters: """{app}\daten"""; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{userdesktop}\RMengine {cm:Welteditor}"; Filename: "{app}\rmeditor.exe"; Parameters: """{app}\daten"""; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]
 ; Leere Welt anlegen (rmengine legt nichts an, wenn es schon eine Welt gibt)
 Filename: "{app}\rmengine.exe"; Parameters: """{app}\daten"" --neue-welt"; WorkingDir: "{app}"; Flags: runhidden waituntilterminated; Tasks: leerewelt
-Filename: "{app}\rmengine.exe"; Description: "RMengine jetzt starten"; WorkingDir: "{app}"; Flags: postinstall nowait skipifsilent
+Filename: "{app}\rmengine.exe"; Description: "{cm:JetztStarten}"; WorkingDir: "{app}"; Flags: postinstall nowait skipifsilent
 
 [UninstallDelete]
 Type: files; Name: "{app}\rmengine.exe.alt"

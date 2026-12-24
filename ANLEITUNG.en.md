@@ -23,17 +23,17 @@ world is in text files in the folder `daten/`. You change a file, type
    and run it. Administrator rights are not needed. It is installed to
    **Documents\RMengine** (`Dokumente\RMengine`).
    During the first installation you choose the world:
-   - **Beispielwelt "Eichenhain"** (sample world): village, forest, merchants, guilds and quests –
+   - **Example world "Eichenhain"**: village, forest, traders, guilds and quests (in German) –
      good for trying things out and learning from
-   - **Leere Welt** (empty world): just one starting room, for building your own
+   - **Empty world**: just one starting room, for building your own
 
    During an update you are not asked; your world stays as it is.
 2. In the Start menu, under **RMengine**, you will find:
-   - *RMengine starten* (Start RMengine): starts the server in a console window (see
+   - *Start RMengine*: starts the server in a console window (see
      "The server console")
-   - *Weltdaten bearbeiten* (Edit world data): opens the folder with your world
-   - *Weltdaten prüfen* (Check world data): looks for errors in the files
-   - *Nach Updates suchen* (Check for updates): installs a new version
+   - *Edit world data*: opens the folder with your world
+   - *Check world data*: looks for errors in the files
+   - *Check for updates*: installs a new version
    - *Anleitung* (Guide): this guide in German, and *Guide (English)*: this file
 
 At the first start, the Windows firewall asks for permission. Allow access so
