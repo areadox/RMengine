@@ -49,6 +49,7 @@ Source: "{#Root}\dist\windows\rmengine.exe"; DestDir: "{app}"; Flags: ignorevers
 Source: "{#Root}\dist\windows\rmeditor.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Root}\ANLEITUNG.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Root}\README.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#Root}\README.en.md"; DestDir: "{app}"; Flags: ignoreversion
 ; Die Beispielwelt nur bei der ersten Installation kopieren. Gibt es schon eine Welt
 ; (daten\welt.toml), bleibt sie unberührt – auch neue Beispieldateien kommen nicht hinzu.
 Source: "{#Root}\daten\*"; DestDir: "{app}\daten"; Flags: onlyifdoesntexist uninsneveruninstall recursesubdirs createallsubdirs; Tasks: beispielwelt; Check: BeispielweltNoetig

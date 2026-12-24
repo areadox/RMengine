@@ -66,7 +66,7 @@ jobs:
           EDITOR=target/release/rmeditor
           mkdir -p dist/rmengine
           cp "$BIN" "$EDITOR" dist/rmengine/
-          cp -r daten ANLEITUNG.md README.md installer/linux/installieren.sh installer/linux/deinstallieren.sh dist/rmengine/
+          cp -r daten ANLEITUNG.md README.md README.en.md installer/linux/installieren.sh installer/linux/deinstallieren.sh dist/rmengine/
           chmod +x dist/rmengine/rmengine dist/rmengine/rmeditor dist/rmengine/*.sh
           tar -czf dist/rmengine-linux-x86_64.tar.gz -C dist rmengine
           cp "$BIN" dist/rmengine-linux-x86_64
@@ -116,7 +116,7 @@ jobs:
           Copy-Item target\release\rmeditor.exe dist\rmeditor-windows-x86_64.exe
           # Portable Version als ZIP (ohne Installation)
           New-Item -ItemType Directory -Force dist\portable\RMengine | Out-Null
-          Copy-Item target\release\rmengine.exe, target\release\rmeditor.exe, ANLEITUNG.md, README.md dist\portable\RMengine\
+          Copy-Item target\release\rmengine.exe, target\release\rmeditor.exe, ANLEITUNG.md, README.md, README.en.md dist\portable\RMengine\
           Copy-Item -Recurse daten dist\portable\RMengine\daten
           Compress-Archive -Path dist\portable\RMengine -DestinationPath dist\RMengine-windows-x86_64-portable.zip
 

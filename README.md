@@ -1,5 +1,7 @@
 # RMengine
 
+🇩🇪 Deutsch · [🇬🇧 English](README.en.md)
+
 Ein datengetriebener MUD-Treiber (Engine) in Rust. Räume, Gegenstände, Monster,
 Fertigkeiten und Zauber werden zentral in einfachen TOML-Dateien verwaltet,
 und die Landschaft zeichnet man als Textbild. Programmieren muss man dafür nicht.

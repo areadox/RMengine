@@ -28,7 +28,7 @@ install -m 755 "$QUELLE/rmengine" "$ZIEL/rmengine"
 if [ -f "$QUELLE/rmeditor" ]; then
   install -m 755 "$QUELLE/rmeditor" "$ZIEL/rmeditor"
 fi
-install -m 644 "$QUELLE/ANLEITUNG.md" "$QUELLE/README.md" "$ZIEL/"
+install -m 644 "$QUELLE/ANLEITUNG.md" "$QUELLE/README.md" "$QUELLE/README.en.md" "$ZIEL/"
 install -m 755 "$QUELLE/deinstallieren.sh" "$ZIEL/"
 
 if [ -e "$ZIEL/daten/welt.toml" ]; then
